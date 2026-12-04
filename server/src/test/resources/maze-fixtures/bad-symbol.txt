@@ -1,0 +1,8 @@
+LABYRINTH 1
+ID bad
+SIZE 4 3
+MAP
+****
+*IZ*
+****
+END

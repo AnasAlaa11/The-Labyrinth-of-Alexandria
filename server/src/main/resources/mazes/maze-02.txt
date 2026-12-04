@@ -1,0 +1,19 @@
+LABYRINTH 1
+; legacy text format, kept to prove the adapter works on a real foreign file
+ID maze-02
+NAME The Old Cistern
+SIZE 12 11
+MAP
+************
+*I..*......*
+*.*.*.****.*
+*.*...*..*.*
+*.*****.*..*
+*...P...*.**
+***.***.*..*
+*.@.*...**.*
+*.***.*@...*
+*.....*...O*
+************
+END
+LOOP 3 8 8 9
