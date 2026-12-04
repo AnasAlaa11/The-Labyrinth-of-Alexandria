@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.alexu.cse223.labyrinth.domain.events.DomainEvent;
 import com.alexu.cse223.labyrinth.domain.events.GameEnded;
 import com.alexu.cse223.labyrinth.domain.events.GameStarted;
 import com.alexu.cse223.labyrinth.domain.events.GemCollected;
@@ -112,9 +113,11 @@ class GameEngineTest {
 
     @Test
     void lastLifeLostEndsTheGameAsLostAndSkipsEnemiesAndSpawn() {
-        FixedStrategy strategy = new FixedStrategy();
-        Fixture f = new Fixture(TestMazes.of("#####", "#SWE#", "#####"), new ScriptedRandom(),
-                List.of());
+        FixedStrategy strategy = new FixedStrategy(new Position(2, 2));
+        ScriptedRandom random = new ScriptedRandom().doubles(0.0);
+        Enemy enemy = new Enemy(1, new Position(3, 2), strategy);
+        Fixture f = new Fixture(TestMazes.of("######", "#SW.E#", "#....#", "######"), random, List.of(enemy),
+                new ProbabilisticGemSpawner(new com.alexu.cse223.labyrinth.domain.model.GameConfig(1.0, 3)));
         f.session.hero().loseLife();
         f.session.hero().loseLife();
         TurnResult r = f.engine.play(f.session, Direction.RIGHT);
@@ -123,7 +126,11 @@ class GameEngineTest {
         GameEnded ended = assertInstanceOf(GameEnded.class, r.events().get(r.events().size() - 1));
         assertEquals(GameStatus.LOST, ended.result());
         assertEquals(0, ended.score().livesRemaining());
+        assertEquals(List.of("HeroMoved", "LifeLost", "GameEnded"), r.events().stream().map(DomainEvent::type).toList());
         assertEquals(0, strategy.calls);
+        assertEquals(new Position(3, 2), enemy.position());
+        assertEquals(0, random.draws);
+        assertTrue(f.session.gems().isEmpty());
     }
 
     // ---------- loophole
@@ -210,10 +217,13 @@ class GameEngineTest {
 
     @Test
     void steppingOnTheExitWinsAndStopsTheTurnEarly() {
-        FixedStrategy strategy = new FixedStrategy();
+        FixedStrategy strategy = new FixedStrategy(new Position(4, 2));
         ScriptedRandom random = new ScriptedRandom();
-        Fixture f = new Fixture(TestMazes.of("#####", "#S.E#", "#####"), random, List.of());
+        Enemy enemy = new Enemy(1, new Position(5, 2), strategy);
+        Fixture f = new Fixture(TestMazes.of("########", "#S.E...#", "#......#", "########"), random, List.of(enemy));
         f.engine.play(f.session, Direction.RIGHT);
+        int callsBefore = strategy.calls;
+        Position enemyBefore = enemy.position();
         TurnResult r = f.engine.play(f.session, Direction.RIGHT);
         assertEquals(GameStatus.WON, r.status());
         assertTrue(f.session.isFinished());
@@ -222,7 +232,8 @@ class GameEngineTest {
         assertEquals(2, ended.score().turns());
         assertEquals(3, ended.score().livesRemaining());
         assertEquals(Duration.ofSeconds(90), ended.score().elapsed());
-        assertEquals(0, strategy.calls);
+        assertEquals(callsBefore, strategy.calls, "enemies must not be asked to move in the winning turn");
+        assertEquals(enemyBefore, enemy.position());
         assertEquals(0, random.draws);
     }
 
@@ -305,6 +316,145 @@ class GameEngineTest {
         e.changeStrategy(new FixedStrategy(new Position(4, 1)));
         f.engine.play(f.session, Direction.RIGHT);
         assertEquals(new Position(4, 1), e.position());
+    }
+
+    // ---------- input contract, turn counter, event order
+
+    @Test
+    void movesOffEveryEdgeOfTheGridAreRejected() {
+        Fixture f = new Fixture(TestMazes.of("..E", "...", "..S"), new ScriptedRandom(), List.of());
+        assertThrows(IllegalMoveException.class, () -> f.engine.play(f.session, Direction.RIGHT));
+        assertThrows(IllegalMoveException.class, () -> f.engine.play(f.session, Direction.DOWN));
+        assertEquals(new Position(2, 2), f.session.hero().position());
+        assertEquals(0, f.session.turn());
+        assertTrue(f.observer.events.isEmpty());
+    }
+
+    @Test
+    void nullSessionOrDirectionIsRejectedBeforeAnythingChanges() {
+        Fixture f = corridor(List.of());
+        assertThrows(NullPointerException.class, () -> f.engine.play(null, Direction.RIGHT));
+        assertThrows(NullPointerException.class, () -> f.engine.play(f.session, null));
+        assertThrows(NullPointerException.class, () -> f.engine.start(null));
+        assertEquals(0, f.session.turn());
+        assertTrue(f.observer.events.isEmpty());
+    }
+
+    @Test
+    void turnCounterCountsOnlyAcceptedMoves() {
+        Fixture f = corridor(List.of());
+        f.engine.play(f.session, Direction.RIGHT);
+        assertThrows(IllegalMoveException.class, () -> f.engine.play(f.session, Direction.UP));
+        f.engine.play(f.session, Direction.RIGHT);
+        assertEquals(2, f.session.turn());
+        assertEquals(List.of(1, 2), f.observer.events.stream().map(DomainEvent::turn).toList());
+    }
+
+    @Test
+    void eventsOfOneTurnAreInOccurrenceOrderGemPickUpBeforeSpawn() {
+        ScriptedRandom random = new ScriptedRandom().doubles(0.0).ints(0);
+        Fixture f = new Fixture(TestMazes.of(CORRIDOR), random, List.of(),
+                new ProbabilisticGemSpawner(new com.alexu.cse223.labyrinth.domain.model.GameConfig(1.0, 3)));
+        f.session.addGem(new Gem(new Position(2, 1)));
+        TurnResult r = f.engine.play(f.session, Direction.RIGHT);
+        assertEquals(List.of("HeroMoved", "GemCollected", "GemSpawned"),
+                r.events().stream().map(DomainEvent::type).toList());
+        assertEquals(r.events(), f.observer.events);
+    }
+
+    @Test
+    void teleportTurnReportsMoveThenTeleportThenNothingElse() {
+        Fixture f = new Fixture(TestMazes.of("#########", "#S1...1E#", "#########"), new ScriptedRandom(), List.of());
+        TurnResult r = f.engine.play(f.session, Direction.RIGHT);
+        assertEquals(List.of("HeroMoved", "TeleportedThroughLoophole"),
+                r.events().stream().map(DomainEvent::type).toList());
+        HeroMoved moved = (HeroMoved) r.events().get(0);
+        assertEquals(new Position(2, 1), moved.to());
+    }
+
+    @Test
+    void turnResultEventsCannotBeModified() {
+        Fixture f = corridor(List.of());
+        TurnResult r = f.engine.play(f.session, Direction.RIGHT);
+        assertThrows(UnsupportedOperationException.class, () -> r.events().clear());
+    }
+
+    // ---------- enemy contact and termination
+
+    @Test
+    void enemyWalkingOntoTheHeroOnTheLastLifeLosesTheGameAndSkipsTheSpawn() {
+        ScriptedRandom random = new ScriptedRandom().doubles(0.0);
+        Enemy enemy = new Enemy(1, new Position(3, 1), new FixedStrategy(new Position(2, 1)));
+        Fixture f = new Fixture(TestMazes.of(CORRIDOR), random, List.of(enemy),
+                new ProbabilisticGemSpawner(new com.alexu.cse223.labyrinth.domain.model.GameConfig(1.0, 3)));
+        f.session.hero().loseLife();
+        f.session.hero().loseLife();
+        TurnResult r = f.engine.play(f.session, Direction.RIGHT);
+        assertEquals(GameStatus.LOST, r.status());
+        assertEquals(List.of("HeroMoved", "LifeLost", "GameEnded"),
+                r.events().stream().map(DomainEvent::type).toList());
+        assertEquals(new Position(1, 1), f.session.hero().position());
+        assertEquals(0, random.draws, "no spawn roll after the game is lost");
+        assertTrue(f.session.gems().isEmpty());
+    }
+
+    @Test
+    void heroWalkingIntoAnEnemyOnTheLastLifeLosesBeforeAnyEnemyMoves() {
+        FixedStrategy strategy = new FixedStrategy(new Position(3, 1));
+        Enemy enemy = new Enemy(1, new Position(2, 1), strategy);
+        Fixture f = corridor(List.of(enemy));
+        f.session.hero().loseLife();
+        f.session.hero().loseLife();
+        TurnResult r = f.engine.play(f.session, Direction.RIGHT);
+        assertEquals(GameStatus.LOST, r.status());
+        assertEquals(0, strategy.calls);
+        assertEquals(new Position(2, 1), enemy.position());
+    }
+
+    @Test
+    void anEnemyThatStepsOnTheHeroCostsExactlyOneLifeAndTheRespawnCausesNoSecondContact() {
+        Enemy e1 = new Enemy(1, new Position(3, 1), new FixedStrategy(new Position(2, 1)));
+        Fixture f = corridor(List.of(e1));
+        TurnResult r = f.engine.play(f.session, Direction.RIGHT);
+        assertEquals(1L, r.events().stream().filter(ev -> ev instanceof LifeLost).count());
+        assertEquals(2, f.session.hero().lives());
+        assertEquals(new Position(1, 1), f.session.hero().position());
+        assertTrue(f.session.enemyAt(f.session.maze().entrance()).isEmpty());
+    }
+
+    @Test
+    void movesAfterALossAreRejectedAndChangeNothing() {
+        Fixture f = new Fixture(TestMazes.of("#####", "#SWE#", "#####"), new ScriptedRandom(), List.of());
+        f.session.hero().loseLife();
+        f.session.hero().loseLife();
+        f.engine.play(f.session, Direction.RIGHT);
+        int events = f.observer.events.size();
+        assertThrows(GameFinishedException.class, () -> f.engine.play(f.session, Direction.RIGHT));
+        assertEquals(1, f.session.turn());
+        assertEquals(events, f.observer.events.size());
+        assertEquals(GameStatus.LOST, f.session.status());
+    }
+
+    // ---------- extensibility
+
+    @Test
+    void aNewCellEffectWorksWithoutChangingTheEngine() {
+        int[] applied = {0};
+        CellEffect custom = new CellEffect() {
+            @Override
+            public com.alexu.cse223.labyrinth.domain.model.CellType appliesTo() {
+                return com.alexu.cse223.labyrinth.domain.model.CellType.FLOOR;
+            }
+
+            @Override
+            public void apply(com.alexu.cse223.labyrinth.domain.model.GameSession s, List<DomainEvent> events) {
+                applied[0]++;
+            }
+        };
+        Fixture f = new Fixture(TestMazes.of(CORRIDOR), new ScriptedRandom(), List.of(),
+                (s, e) -> java.util.Optional.empty(), CellEffectRegistry.withDefaultsAnd(custom));
+        f.engine.play(f.session, Direction.RIGHT);
+        assertEquals(1, applied[0]);
     }
 
     // ---------- start event and replay

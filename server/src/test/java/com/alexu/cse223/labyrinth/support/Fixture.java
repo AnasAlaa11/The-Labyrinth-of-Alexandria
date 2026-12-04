@@ -32,9 +32,14 @@ public final class Fixture {
     }
 
     public Fixture(Maze maze, RandomSource random, List<Enemy> enemies, GemSpawner spawner) {
+        this(maze, random, enemies, spawner, CellEffectRegistry.withDefaults());
+    }
+
+    public Fixture(Maze maze, RandomSource random, List<Enemy> enemies, GemSpawner spawner,
+                   CellEffectRegistry effects) {
         this.session = new GameSession("g1", new GameSetup("omar", "test", "easy", 1L), maze, enemies, random, T0);
         bus.subscribe(observer);
-        this.engine = new GameEngine(CellEffectRegistry.withDefaults(), spawner, new CollisionResolver(), bus,
+        this.engine = new GameEngine(effects, spawner, new CollisionResolver(), bus,
                 Clock.fixed(T0.plusSeconds(90), ZoneOffset.UTC));
     }
 }
