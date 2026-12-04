@@ -44,9 +44,30 @@ class RandomWalkStrategyTest {
         Position self = new Position(4, 3);
         ScriptedRandom random = new ScriptedRandom();
         MovementContext ctx = new MovementContext(self, new Position(1, 1), maze,
-                Set.of(new Position(4, 2), new Position(3, 3)), random);
+                Set.of(new Position(4, 2), new Position(3, 3), new Position(5, 3)), random);
         assertEquals(self, strategy.nextPosition(ctx));
         assertEquals(0, random.draws);
+    }
+
+    @Test
+    void sameSeedReproducesTheSameMovementSequence() {
+        SeededRandomSource firstRandom = new SeededRandomSource(2026);
+        SeededRandomSource secondRandom = new SeededRandomSource(2026);
+        Position firstPosition = new Position(3, 2);
+        Position secondPosition = new Position(3, 2);
+
+        for (int turn = 0; turn < 40; turn++) {
+            MovementContext firstContext = new MovementContext(
+                    firstPosition, new Position(1, 1), maze, Set.of(), firstRandom);
+            MovementContext secondContext = new MovementContext(
+                    secondPosition, new Position(1, 1), maze, Set.of(), secondRandom);
+
+            Position firstNext = strategy.nextPosition(firstContext);
+            Position secondNext = strategy.nextPosition(secondContext);
+            assertEquals(firstNext, secondNext);
+            firstPosition = firstNext;
+            secondPosition = secondNext;
+        }
     }
 
     @Test

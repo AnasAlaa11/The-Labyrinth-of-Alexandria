@@ -136,4 +136,4 @@ _To be completed (e.g. fog-of-war or not, compass bearing type, number of enemie
 | 1  | Anas alaa abdo | 24010004 |
 | 2  | omar atia mohamed | 24010457 |
 | 3  | omar mohamed abd el mohsen | 24010467 |
-| 4  | Amr ahmed mahmoud mohamed | 24010479 |
+| 4  | Amr ahmed mahmoud | 24010479 |

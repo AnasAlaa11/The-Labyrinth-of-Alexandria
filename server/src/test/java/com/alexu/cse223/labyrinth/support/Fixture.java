@@ -6,6 +6,7 @@ import com.alexu.cse223.labyrinth.domain.engine.GameEngine;
 import com.alexu.cse223.labyrinth.domain.engine.GemSpawner;
 import com.alexu.cse223.labyrinth.domain.events.SimpleEventBus;
 import com.alexu.cse223.labyrinth.domain.model.Enemy;
+import com.alexu.cse223.labyrinth.domain.model.GameConfig;
 import com.alexu.cse223.labyrinth.domain.model.GameSession;
 import com.alexu.cse223.labyrinth.domain.model.GameSetup;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
@@ -32,7 +33,14 @@ public final class Fixture {
     }
 
     public Fixture(Maze maze, RandomSource random, List<Enemy> enemies, GemSpawner spawner) {
-        this.session = new GameSession("g1", new GameSetup("omar", "test", "easy", 1L), maze, enemies, random, T0);
+        this(maze, random, enemies, spawner, GameConfig.DEFAULT);
+    }
+
+    /** Creates a fixture with a session-specific gem configuration. */
+    public Fixture(Maze maze, RandomSource random, List<Enemy> enemies,
+                   GemSpawner spawner, GameConfig config) {
+        this.session = new GameSession(
+                "g1", new GameSetup("omar", "test", "easy", 1L), maze, enemies, random, T0, config);
         bus.subscribe(observer);
         this.engine = new GameEngine(CellEffectRegistry.withDefaults(), spawner, new CollisionResolver(), bus,
                 Clock.fixed(T0.plusSeconds(90), ZoneOffset.UTC));

@@ -1,5 +1,7 @@
 package com.alexu.cse223.labyrinth.domain.model;
 
+import java.util.Objects;
+
 /**
  * The player's explorer: position, lives (0 to 5) and gems collected. It decides nothing itself; the
  * engine moves it and applies the rules.
@@ -18,10 +20,10 @@ public final class Hero {
     /**
      * Creates a hero with 3 lives and no gems.
      *
-     * @param start the starting cell (the maze entrance)
+     * @param start the starting cell (the maze entrance), not {@code null}
      */
     public Hero(Position start) {
-        this.position = start;
+        this.position = Objects.requireNonNull(start, "start");
     }
 
     /**
@@ -54,20 +56,20 @@ public final class Hero {
     /**
      * Walks the hero to a cell. No rule is checked here; the engine has done that already.
      *
-     * @param p the new position
+     * @param p the new position, not {@code null}
      */
     public void moveTo(Position p) {
-        this.position = p;
+        this.position = Objects.requireNonNull(p, "p");
     }
 
     /**
      * Puts the hero back on a cell after a life was lost. Same effect as {@link #moveTo}; a separate
      * name so the engine code reads like the rules.
      *
-     * @param p the respawn cell (the entrance)
+     * @param p the respawn cell (the entrance), not {@code null}
      */
     public void returnTo(Position p) {
-        this.position = p;
+        this.position = Objects.requireNonNull(p, "p");
     }
 
     /**
