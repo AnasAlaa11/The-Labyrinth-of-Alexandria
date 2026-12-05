@@ -17,7 +17,7 @@ public record GameConfig(double gemProbability, int maxGems) {
      * @throws IllegalArgumentException if the probability is outside [0, 1] or {@code maxGems} is negative
      */
     public GameConfig {
-        if (gemProbability < 0.0 || gemProbability > 1.0) {
+        if (!Double.isFinite(gemProbability) || gemProbability < 0.0 || gemProbability > 1.0) {
             throw new IllegalArgumentException("gemProbability must be in [0,1]: " + gemProbability);
         }
         if (maxGems < 0) {

@@ -59,7 +59,7 @@ public final class Enemy {
      * @param p the new cell
      */
     public void moveTo(Position p) {
-        this.position = p;
+        this.position = Objects.requireNonNull(p, "p");
     }
 
     /**
@@ -68,6 +68,6 @@ public final class Enemy {
      * @param s the new strategy, must not be {@code null}
      */
     public void changeStrategy(EnemyMovementStrategy s) {
-        this.strategy = s;
+        this.strategy = Objects.requireNonNull(s, "s");
     }
 }

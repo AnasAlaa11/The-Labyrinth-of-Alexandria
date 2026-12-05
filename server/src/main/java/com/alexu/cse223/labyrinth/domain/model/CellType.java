@@ -4,12 +4,12 @@ package com.alexu.cse223.labyrinth.domain.model;
 public enum CellType {
     /** Solid rock: nobody can enter. */
     WALL(false, false),
-    /** Ordinary passage with no effect. The only cell type where gems appear and enemies walk. */
+    /** Ordinary passage with no effect. The only cell type where gems appear. */
     FLOOR(true, true),
     /** The single start cell; the hero also respawns here after losing a life. */
-    ENTRANCE(true, false),
+    ENTRANCE(true, true),
     /** Stepping here wins the game. */
-    EXIT(true, false),
+    EXIT(true, true),
     /** Bottomless shaft: costs the hero a life. */
     WELL(true, false),
     /** Collapsed passage: teleports the hero to its paired loophole. */
@@ -33,11 +33,10 @@ public enum CellType {
     }
 
     /**
-     * Whether an enemy may step onto a cell of this type. The specification forbids WALL, WELL and
-     * LOOPHOLE; this design also keeps enemies off ENTRANCE and EXIT (decision D-21), so an enemy can
-     * never be waiting where the hero respawns.
+     * Whether an enemy may step onto a cell of this type. Enemies may enter FLOOR, ENTRANCE, and EXIT,
+     * but not WALL, WELL, or LOOPHOLE.
      *
-     * @return {@code true} only for {@link #FLOOR}
+     * @return {@code true} for {@link #FLOOR}, {@link #ENTRANCE}, and {@link #EXIT}
      */
     public boolean isEnemyPassable() {
         return enemyPassable;
