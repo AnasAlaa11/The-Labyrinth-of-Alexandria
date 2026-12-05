@@ -18,4 +18,9 @@ import java.util.List;
  */
 public record GameStarted(String gameId, int turn, String playerName, String mazeId, String levelId,
                           long seed, Position hero, int lives, List<Position> exits) implements DomainEvent {
+
+    /** Copies the exit list so the event stays immutable whatever the caller does with its own list. */
+    public GameStarted {
+        exits = List.copyOf(exits);
+    }
 }

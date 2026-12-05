@@ -7,6 +7,7 @@ import com.alexu.cse223.labyrinth.domain.model.GameSession;
 import com.alexu.cse223.labyrinth.domain.model.Gem;
 import com.alexu.cse223.labyrinth.domain.model.Position;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
