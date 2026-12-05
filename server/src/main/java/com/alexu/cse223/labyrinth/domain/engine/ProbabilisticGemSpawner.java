@@ -11,25 +11,21 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Spawns a gem with probability p per turn on a random free FLOOR cell, never exceeding G gems.
- * Random draws are fixed so replays stay identical: exactly one {@code nextDouble()} per call, plus one
- * {@code nextInt(freeCells)} only when a gem is really placed.
+ * Spawns a gem using the immutable {@link GameConfig} owned by
+ * the current session. This lets simultaneous sessions use different rules while sharing one stateless
+ * spawner. Random draws are fixed so replays stay identical: exactly one {@code nextDouble()} per call,
+ * plus one {@code nextInt(freeCells)} only when a gem is really placed.
  */
 public final class ProbabilisticGemSpawner implements GemSpawner {
 
-    private final GameConfig config;
-
-    /**
-     * Creates the spawner.
-     *
-     * @param config probability p and maximum gem count G
-     */
-    public ProbabilisticGemSpawner(GameConfig config) {
-        this.config = Objects.requireNonNull(config, "config");
+    /** Creates a stateless spawner; all tuning parameters are read from the supplied session. */
+    public ProbabilisticGemSpawner() {
+        // No mutable or global per-game configuration is retained here.
     }
 
     @Override
     public Optional<Gem> trySpawn(GameSession session, List<DomainEvent> events) {
+        GameConfig config = session.config();
         double roll = session.random().nextDouble();
         if (roll >= config.gemProbability() || session.gems().size() >= config.maxGems()) {
             return Optional.empty();

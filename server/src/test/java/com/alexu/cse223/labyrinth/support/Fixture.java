@@ -6,6 +6,7 @@ import com.alexu.cse223.labyrinth.domain.engine.GameEngine;
 import com.alexu.cse223.labyrinth.domain.engine.GemSpawner;
 import com.alexu.cse223.labyrinth.domain.events.SimpleEventBus;
 import com.alexu.cse223.labyrinth.domain.model.Enemy;
+import com.alexu.cse223.labyrinth.domain.model.GameConfig;
 import com.alexu.cse223.labyrinth.domain.model.GameSession;
 import com.alexu.cse223.labyrinth.domain.model.GameSetup;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
@@ -26,20 +27,53 @@ public final class Fixture {
     public final SimpleEventBus bus = new SimpleEventBus();
     public final RecordingObserver observer = new RecordingObserver();
 
-    /** Engine without gem spawning (the spawner never spawns), so tests are not disturbed by random gems. */
+    
+    /** Engine without gem spawning. */
     public Fixture(Maze maze, RandomSource random, List<Enemy> enemies) {
         this(maze, random, enemies, (s, e) -> Optional.empty());
     }
 
     public Fixture(Maze maze, RandomSource random, List<Enemy> enemies, GemSpawner spawner) {
-        this(maze, random, enemies, spawner, CellEffectRegistry.withDefaults());
+        this(maze, random, enemies, spawner,
+                CellEffectRegistry.withDefaults(), GameConfig.DEFAULT);
     }
 
-    public Fixture(Maze maze, RandomSource random, List<Enemy> enemies, GemSpawner spawner,
-                   CellEffectRegistry effects) {
-        this.session = new GameSession("g1", new GameSetup("omar", "test", "easy", 1L), maze, enemies, random, T0);
+    /** Creates a fixture with custom cell effects. */
+    public Fixture(Maze maze, RandomSource random, List<Enemy> enemies,
+                   GemSpawner spawner, CellEffectRegistry effects) {
+        this(maze, random, enemies, spawner, effects, GameConfig.DEFAULT);
+    }
+
+    /** Creates a fixture with a session-specific gem configuration. */
+    public Fixture(Maze maze, RandomSource random, List<Enemy> enemies,
+                   GemSpawner spawner, GameConfig config) {
+        this(maze, random, enemies, spawner,
+                CellEffectRegistry.withDefaults(), config);
+    }
+
+    /** Creates a fixture with custom cell effects and gem configuration. */
+    public Fixture(Maze maze, RandomSource random, List<Enemy> enemies,
+                   GemSpawner spawner, CellEffectRegistry effects,
+                   GameConfig config) {
+
+        this.session = new GameSession(
+                "g1",
+                new GameSetup("omar", "test", "easy", 1L),
+                maze,
+                enemies,
+                random,
+                T0,
+                config
+        );
+
         bus.subscribe(observer);
-        this.engine = new GameEngine(effects, spawner, new CollisionResolver(), bus,
-                Clock.fixed(T0.plusSeconds(90), ZoneOffset.UTC));
+
+        this.engine = new GameEngine(
+                effects,
+                spawner,
+                new CollisionResolver(),
+                bus,
+                Clock.fixed(T0.plusSeconds(90), ZoneOffset.UTC)
+        );
     }
 }

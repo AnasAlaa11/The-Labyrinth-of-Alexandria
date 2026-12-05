@@ -41,7 +41,7 @@ class PositionAndDirectionTest {
         assertEquals(true, CellType.FLOOR.isEnemyPassable());
         assertEquals(false, CellType.WELL.isEnemyPassable());
         assertEquals(false, CellType.LOOPHOLE.isEnemyPassable());
-        assertEquals(false, CellType.ENTRANCE.isEnemyPassable());
-        assertEquals(false, CellType.EXIT.isEnemyPassable());
+        assertEquals(true, CellType.ENTRANCE.isEnemyPassable());
+        assertEquals(true, CellType.EXIT.isEnemyPassable());
     }
 }

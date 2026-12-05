@@ -31,7 +31,7 @@ class EventsTest {
         Fixture f = new Fixture(
                 TestMazes.of("##########", "#S.1.W.1E#", "##########"),
                 new ScriptedRandom().doubles(0.0).ints(0), List.of(),
-                new ProbabilisticGemSpawner(new GameConfig(1.0, 3)));
+                new ProbabilisticGemSpawner(), new GameConfig(1.0, 3));
         f.session.addGem(new Gem(new Position(2, 1)));
         f.engine.start(f.session);
         f.engine.play(f.session, Direction.RIGHT);       // gem collected, then a new gem is spawned

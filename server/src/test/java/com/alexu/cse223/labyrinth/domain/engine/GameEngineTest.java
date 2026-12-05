@@ -204,7 +204,7 @@ class GameEngineTest {
     void spawnerIsAskedOnceAtTheEndOfEveryAcceptedTurn() {
         ScriptedRandom random = new ScriptedRandom().doubles(0.0, 0.99).ints(0);
         Fixture f = new Fixture(TestMazes.of(CORRIDOR), random, List.of(),
-                new ProbabilisticGemSpawner(new com.alexu.cse223.labyrinth.domain.model.GameConfig(0.5, 3)));
+                new ProbabilisticGemSpawner(), new com.alexu.cse223.labyrinth.domain.model.GameConfig(0.5, 3));
         TurnResult r = f.engine.play(f.session, Direction.RIGHT);
         assertEquals(1, f.session.gems().size());
         assertEquals(new Position(3, 1), f.session.gems().get(0).position());
@@ -243,7 +243,7 @@ class GameEngineTest {
         ScriptedRandom random = new ScriptedRandom().doubles(0.0);
         Fixture f = new Fixture(TestMazes.of("########", "#S.E...#", "#......#", "########"), random,
                 List.of(new Enemy(1, new Position(5, 2), strategy)),
-                new ProbabilisticGemSpawner(new com.alexu.cse223.labyrinth.domain.model.GameConfig(1.0, 3)));
+                new ProbabilisticGemSpawner(), new com.alexu.cse223.labyrinth.domain.model.GameConfig(1.0, 3));
         f.engine.play(f.session, Direction.RIGHT);
         int callsBefore = strategy.calls;
         int drawsBefore = random.draws;
@@ -495,7 +495,7 @@ class GameEngineTest {
         var strategy = new com.alexu.cse223.labyrinth.domain.strategy.RandomWalkStrategy();
         Fixture f = new Fixture(maze, random,
                 List.of(new Enemy(1, new Position(7, 1), strategy), new Enemy(2, new Position(3, 4), strategy)),
-                new ProbabilisticGemSpawner(new com.alexu.cse223.labyrinth.domain.model.GameConfig(0.5, 3)));
+                new ProbabilisticGemSpawner(), new com.alexu.cse223.labyrinth.domain.model.GameConfig(0.5, 3));
         Direction[] script = {Direction.RIGHT, Direction.DOWN, Direction.RIGHT, Direction.DOWN, Direction.LEFT,
                 Direction.UP, Direction.RIGHT, Direction.RIGHT, Direction.DOWN, Direction.DOWN, Direction.LEFT,
                 Direction.UP, Direction.UP, Direction.RIGHT, Direction.DOWN, Direction.DOWN, Direction.RIGHT,

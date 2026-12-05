@@ -1,5 +1,7 @@
 package com.alexu.cse223.labyrinth.domain.model;
 
+import java.util.Objects;
+
 /**
  * A guardian. It knows only its id, its cell and its strategy; all "how to move" logic lives in the
  * strategy, so this class never changes when a new level is invented.
@@ -19,8 +21,8 @@ public final class Enemy {
      */
     public Enemy(int id, Position position, EnemyMovementStrategy strategy) {
         this.id = id;
-        this.position = position;
-        this.strategy = strategy;
+        this.position = Objects.requireNonNull(position, "position");
+        this.strategy = Objects.requireNonNull(strategy, "strategy");
     }
 
     /**
