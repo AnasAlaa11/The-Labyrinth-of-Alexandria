@@ -128,6 +128,22 @@ Ground rules for everyone on the team:
 Returns the available mazes in catalogue order. Each item contains `id`, `name`, `width`, and `height`; the
 maze grid is not included in this catalogue summary.
 
+### Game resources
+
+- `POST /api/games` starts a game. The JSON body requires `playerName`, `mazeId`, and `levelId`; `seed` is
+  optional. Returns `201 Created`, a `Location` header, and the generated game `id`.
+- `GET /api/games/{id}` returns the current game state, including the maze tiles, hero, enemies, and gems.
+- `POST /api/games/{id}/moves` accepts `{"direction":"UP"}` (also `DOWN`, `LEFT`, or `RIGHT`) and returns the
+  updated game state. An illegal move returns `400` without advancing the turn; a move after the game ends
+  returns `409`.
+- `GET /api/games/{id}/hud` returns the player, status, and current score summary, including elapsed seconds.
+- `POST /api/games/{id}/restart` restarts the same game with its original setup and seed, returning its initial
+  state.
+- `DELETE /api/games/{id}` removes the game and returns `204 No Content`.
+
+Errors use Spring's structured Problem Details response with `400` for invalid input, `404` for unknown maze,
+level, or game IDs, and `409` for operations that conflict with a finished game.
+
 ## Assumptions and design decisions
 
 _To be completed (e.g. fog-of-war or not, compass bearing type, number of enemies per level)._
