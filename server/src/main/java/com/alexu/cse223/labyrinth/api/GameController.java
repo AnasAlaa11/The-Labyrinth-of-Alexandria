@@ -1,13 +1,14 @@
 package com.alexu.cse223.labyrinth.api;
 
-import com.alexu.cse223.labyrinth.api.dto.GameCreatedResponse;
 import com.alexu.cse223.labyrinth.api.dto.GameHudResponse;
+import com.alexu.cse223.labyrinth.api.dto.GameMoveResponse;
 import com.alexu.cse223.labyrinth.api.dto.GameStateResponse;
 import com.alexu.cse223.labyrinth.api.dto.MoveRequest;
 import com.alexu.cse223.labyrinth.api.dto.StartGameRequest;
-import com.alexu.cse223.labyrinth.facade.GameCreated;
+import com.alexu.cse223.labyrinth.facade.GameEventView;
 import com.alexu.cse223.labyrinth.facade.GameFacade;
 import com.alexu.cse223.labyrinth.facade.GameHudView;
+import com.alexu.cse223.labyrinth.facade.GameMoveView;
 import com.alexu.cse223.labyrinth.facade.GameStateView;
 import java.net.URI;
 import java.util.List;
@@ -31,11 +32,11 @@ public class GameController {
     }
 
     @PostMapping
-    public ResponseEntity<GameCreatedResponse> createGame(@RequestBody StartGameRequest request) {
-        GameCreated created = gameFacade.startGame(
-                request.playerName(), request.mazeId(), request.levelId(), request.seed());
-        URI location = URI.create("/api/games/" + created.id());
-        return ResponseEntity.created(location).body(new GameCreatedResponse(created.id()));
+    public ResponseEntity<GameStateResponse> createGame(@RequestBody StartGameRequest request) {
+        GameStateView game = gameFacade.startGame(
+                request.playerName(), request.mazeId(), request.level(), request.seed());
+        URI location = URI.create("/api/games/" + game.id());
+        return ResponseEntity.created(location).body(toResponse(game));
     }
 
     @GetMapping("/{id}")
@@ -51,14 +52,21 @@ public class GameController {
                 hud.score().turns(),
                 hud.score().livesRemaining(),
                 hud.score().elapsedSeconds());
-        return new GameHudResponse(hud.gameId(), hud.playerName(), hud.status(), score);
+        GameStateResponse.PositionResponse position = new GameStateResponse.PositionResponse(
+                hud.position().x(), hud.position().y());
+        return new GameHudResponse(
+                hud.gameId(), hud.playerName(), hud.status(), hud.lives(), position,
+                hud.bearing(), hud.gems(), hud.turns(), score);
     }
 
     @PostMapping("/{id}/moves")
-    public GameStateResponse move(
+    public GameMoveResponse move(
             @PathVariable String id,
             @RequestBody MoveRequest request) {
-        return toResponse(gameFacade.move(id, request.direction()));
+        GameMoveView moved = gameFacade.move(id, request.direction());
+        return new GameMoveResponse(
+                toResponse(moved.state()),
+                moved.events().stream().map(GameController::toResponse).toList());
     }
 
     @PostMapping("/{id}/restart")
@@ -92,5 +100,9 @@ public class GameController {
         return new GameStateResponse(
                 game.id(), game.playerName(), game.levelId(), game.seed(), game.status(), game.turn(),
                 hero, enemies, gems, maze);
+    }
+
+    private static GameMoveResponse.GameEventResponse toResponse(GameEventView event) {
+        return new GameMoveResponse.GameEventResponse(event.type(), event.turn(), event.data());
     }
 }

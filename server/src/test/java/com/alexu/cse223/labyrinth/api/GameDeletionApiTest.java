@@ -72,12 +72,12 @@ class GameDeletionApiTest {
                                 {
                                   "playerName": "Ada",
                                   "mazeId": "maze-01",
-                                  "levelId": "easy",
+                                  "level": "easy",
                                   "seed": 123
                                 }
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("gameId").asText();
     }
 }

@@ -33,7 +33,7 @@ class GameStateApiTest {
         mockMvc.perform(get("/api/games/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.gameId").value(id))
                 .andExpect(jsonPath("$.playerName").value("Ada"))
                 .andExpect(jsonPath("$.maze.id").value("maze-01"))
                 .andExpect(jsonPath("$.levelId").value("easy"))
@@ -62,12 +62,12 @@ class GameStateApiTest {
                                 {
                                   "playerName": "Ada",
                                   "mazeId": "maze-01",
-                                  "levelId": "easy",
+                                  "level": "easy",
                                   "seed": 123
                                 }
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("gameId").asText();
     }
 }

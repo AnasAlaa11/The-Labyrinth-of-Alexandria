@@ -3,6 +3,8 @@ package com.alexu.cse223.labyrinth.facade;
 import com.alexu.cse223.labyrinth.domain.creation.GameSessionBuilder;
 import com.alexu.cse223.labyrinth.domain.creation.MazeCatalogue;
 import com.alexu.cse223.labyrinth.domain.engine.GameEngine;
+import com.alexu.cse223.labyrinth.domain.engine.TurnResult;
+import com.alexu.cse223.labyrinth.domain.events.DomainEvent;
 import com.alexu.cse223.labyrinth.domain.events.EventPublisher;
 import com.alexu.cse223.labyrinth.domain.events.GameDeleted;
 import com.alexu.cse223.labyrinth.domain.model.CellType;
@@ -13,12 +15,17 @@ import com.alexu.cse223.labyrinth.domain.model.GameSession;
 import com.alexu.cse223.labyrinth.domain.model.IllegalMoveException;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
 import com.alexu.cse223.labyrinth.domain.model.Position;
+import com.alexu.cse223.labyrinth.domain.model.Score;
 import com.alexu.cse223.labyrinth.domain.port.GameRepository;
 import com.alexu.cse223.labyrinth.domain.strategy.LevelDefinition;
 import com.alexu.cse223.labyrinth.domain.strategy.LevelRegistry;
+import com.alexu.cse223.labyrinth.observer.HudProjector;
+import com.alexu.cse223.labyrinth.observer.HudProjector.Projection;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -33,6 +40,7 @@ public final class GameFacade {
     private final GameEngine gameEngine;
     private final Clock clock;
     private final EventPublisher eventPublisher;
+    private final HudProjector hudProjector;
 
     public GameFacade(
             MazeCatalogue mazeCatalogue,
@@ -42,7 +50,8 @@ public final class GameFacade {
             GameConfig gameConfig,
             GameEngine gameEngine,
             Clock clock,
-            EventPublisher eventPublisher) {
+            EventPublisher eventPublisher,
+            HudProjector hudProjector) {
         this.mazeCatalogue = Objects.requireNonNull(mazeCatalogue, "mazeCatalogue");
         this.levelRegistry = Objects.requireNonNull(levelRegistry, "levelRegistry");
         this.gameRepository = Objects.requireNonNull(gameRepository, "gameRepository");
@@ -51,6 +60,7 @@ public final class GameFacade {
         this.gameEngine = Objects.requireNonNull(gameEngine, "gameEngine");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.eventPublisher = Objects.requireNonNull(eventPublisher, "eventPublisher");
+        this.hudProjector = Objects.requireNonNull(hudProjector, "hudProjector");
     }
 
     public List<MazeSummary> listMazes() {
@@ -59,10 +69,10 @@ public final class GameFacade {
                 .toList();
     }
 
-    public GameCreated startGame(String playerName, String mazeId, String levelId, Long seed) {
+    public GameStateView startGame(String playerName, String mazeId, String levelId, Long seed) {
         requireText(playerName, "playerName");
         requireText(mazeId, "mazeId");
-        requireText(levelId, "levelId");
+        requireText(levelId, "level");
 
         Maze maze = mazeCatalogue.find(mazeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Maze '" + mazeId + "' was not found"));
@@ -80,10 +90,10 @@ public final class GameFacade {
                 .build();
         gameRepository.save(session);
         gameEngine.start(session);
-        return new GameCreated(id);
+        return getGame(id);
     }
 
-    public GameStateView move(String id, String direction) {
+    public GameMoveView move(String id, String direction) {
         GameSession session = findGame(id);
         Direction parsed;
         try {
@@ -91,14 +101,17 @@ public final class GameFacade {
         } catch (IllegalArgumentException exception) {
             throw new InvalidRequestException(exception.getMessage());
         }
+        TurnResult result;
         try {
-            gameEngine.play(session, parsed);
+            result = gameEngine.play(session, parsed);
         } catch (IllegalMoveException exception) {
             throw new InvalidRequestException(exception.getMessage());
         } catch (GameFinishedException exception) {
             throw new ConflictException(exception.getMessage());
         }
-        return getGame(id);
+        return new GameMoveView(
+                getGame(id),
+                result.events().stream().map(GameFacade::toEventView).toList());
     }
 
     public GameStateView restart(String id) {
@@ -154,16 +167,53 @@ public final class GameFacade {
 
     public GameHudView getHud(String id) {
         GameSession session = findGame(id);
-        var score = session.score(clock.instant());
+        Projection projection = hudProjector.find(id)
+                .orElseThrow(() -> new IllegalStateException("HUD projection is missing for game '" + id + "'"));
+        Score score = session.score(clock.instant());
         return new GameHudView(
-                session.id(),
-                session.setup().playerName(),
-                session.status().name(),
+                projection.gameId(),
+                projection.playerName(),
+                projection.status(),
+                projection.lives(),
+                toView(projection.position()),
+                projection.bearing(),
+                projection.gems(),
+                projection.turns(),
                 new GameHudView.ScoreView(
                         score.gemsCollected(),
                         score.turns(),
                         score.livesRemaining(),
                         score.elapsed().toSeconds()));
+    }
+
+    private static GameEventView toEventView(DomainEvent event) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        event.describe().forEach((key, value) -> {
+            if (!key.equals("gameId") && !key.equals("turn")) {
+                data.put(key, toEventValue(value));
+            }
+        });
+        return new GameEventView(event.type(), event.turn(), data);
+    }
+
+    private static Object toEventValue(Object value) {
+        if (value instanceof Position position) {
+            return Map.of("x", position.x(), "y", position.y());
+        }
+        if (value instanceof Score score) {
+            return Map.of(
+                    "gemsCollected", score.gemsCollected(),
+                    "turns", score.turns(),
+                    "livesRemaining", score.livesRemaining(),
+                    "elapsedSeconds", score.elapsed().toSeconds());
+        }
+        if (value instanceof Enum<?> enumValue) {
+            return enumValue.name();
+        }
+        if (value instanceof List<?> values) {
+            return values.stream().map(GameFacade::toEventValue).toList();
+        }
+        return value;
     }
 
     private GameSession findGame(String id) {

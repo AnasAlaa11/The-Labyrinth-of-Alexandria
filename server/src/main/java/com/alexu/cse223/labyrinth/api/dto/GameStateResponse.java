@@ -3,7 +3,7 @@ package com.alexu.cse223.labyrinth.api.dto;
 import java.util.List;
 
 public record GameStateResponse(
-        String id,
+        String gameId,
         String playerName,
         String levelId,
         long seed,

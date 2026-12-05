@@ -29,13 +29,18 @@ class GameCreationApiTest {
                                 {
                                   "playerName": "Ada",
                                   "mazeId": "maze-01",
-                                  "levelId": "easy",
+                                  "level": "easy",
                                   "seed": 123
                                 }
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.id").isNotEmpty())
+                .andExpect(jsonPath("$.gameId").isNotEmpty())
+                .andExpect(jsonPath("$.playerName").value("Ada"))
+                .andExpect(jsonPath("$.maze.id").value("maze-01"))
+                .andExpect(jsonPath("$.levelId").value("easy"))
+                .andExpect(jsonPath("$.turn").value(0))
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
                 .andExpect(header().string("Location", containsString("/api/games/")));
     }
 
@@ -47,11 +52,12 @@ class GameCreationApiTest {
                                 {
                                   "playerName": "Ada",
                                   "mazeId": "maze-01",
-                                  "levelId": "easy"
+                                  "level": "easy"
                                 }
                                 """))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").isNotEmpty());
+                .andExpect(jsonPath("$.gameId").isNotEmpty())
+                .andExpect(jsonPath("$.maze.id").value("maze-01"));
     }
 
     @Test
@@ -62,7 +68,7 @@ class GameCreationApiTest {
                                 {
                                   "playerName": "Ada",
                                   "mazeId": "missing-maze",
-                                  "levelId": "easy"
+                                  "level": "easy"
                                 }
                                 """))
                 .andExpect(status().isNotFound())
@@ -78,7 +84,7 @@ class GameCreationApiTest {
                                 {
                                   "playerName": "Ada",
                                   "mazeId": "maze-01",
-                                  "levelId": "missing-level"
+                                  "level": "missing-level"
                                 }
                                 """))
                 .andExpect(status().isNotFound())
@@ -94,12 +100,26 @@ class GameCreationApiTest {
                                 {
                                   "playerName": " ",
                                   "mazeId": "maze-01",
-                                  "levelId": "easy"
+                                  "level": "easy"
                                 }
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("Bad Request"))
                 .andExpect(jsonPath("$.detail").value("playerName must not be blank"));
+    }
+
+    @Test
+    void rejectsAMissingLevelWithThePublicFieldName() throws Exception {
+        mockMvc.perform(post("/api/games")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "playerName": "Ada",
+                                  "mazeId": "maze-01"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("level must not be blank"));
     }
 
     @Test

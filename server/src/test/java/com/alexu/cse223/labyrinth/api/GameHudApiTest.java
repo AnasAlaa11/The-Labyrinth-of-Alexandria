@@ -25,7 +25,7 @@ class GameHudApiTest {
     private ObjectMapper objectMapper;
 
     @Test
-    void returnsTheCurrentScoreAndStatusForAGame() throws Exception {
+    void returnsEventProjectedHudFieldsAndTheCurrentScoreForAGame() throws Exception {
         String id = createGameAndReadId();
 
         mockMvc.perform(get("/api/games/{id}/hud", id))
@@ -33,6 +33,12 @@ class GameHudApiTest {
                 .andExpect(jsonPath("$.gameId").value(id))
                 .andExpect(jsonPath("$.playerName").value("Ada"))
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.lives").value(3))
+                .andExpect(jsonPath("$.position.x").isNumber())
+                .andExpect(jsonPath("$.position.y").isNumber())
+                .andExpect(jsonPath("$.bearing").isNotEmpty())
+                .andExpect(jsonPath("$.gems").value(0))
+                .andExpect(jsonPath("$.turns").value(0))
                 .andExpect(jsonPath("$.score.gemsCollected").value(0))
                 .andExpect(jsonPath("$.score.turns").value(0))
                 .andExpect(jsonPath("$.score.livesRemaining").value(3))
@@ -47,6 +53,23 @@ class GameHudApiTest {
                 .andExpect(jsonPath("$.detail").value("Game 'missing-game' was not found"));
     }
 
+    @Test
+    void updatesHudPositionAndTurnFromPublishedMoveEvents() throws Exception {
+        String id = createGameAndReadId();
+        mockMvc.perform(post("/api/games/{id}/moves", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"direction":"RIGHT"}
+                                """))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/games/{id}/hud", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.position.x").value(2))
+                .andExpect(jsonPath("$.position.y").value(1))
+                .andExpect(jsonPath("$.turns").value(1));
+    }
+
     private String createGameAndReadId() throws Exception {
         MvcResult result = mockMvc.perform(post("/api/games")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -54,12 +77,12 @@ class GameHudApiTest {
                                 {
                                   "playerName": "Ada",
                                   "mazeId": "maze-01",
-                                  "levelId": "easy",
+                                  "level": "easy",
                                   "seed": 123
                                 }
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("gameId").asText();
     }
 }

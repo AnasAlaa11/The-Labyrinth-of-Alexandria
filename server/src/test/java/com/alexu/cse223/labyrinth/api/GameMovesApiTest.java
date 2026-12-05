@@ -42,9 +42,15 @@ class GameMovesApiTest {
                                 {"direction":"RIGHT"}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.turn").value(1))
-                .andExpect(jsonPath("$.hero.x").value(2))
-                .andExpect(jsonPath("$.hero.y").value(1));
+                .andExpect(jsonPath("$.state.gameId").value(id))
+                .andExpect(jsonPath("$.state.turn").value(1))
+                .andExpect(jsonPath("$.state.hero.x").value(2))
+                .andExpect(jsonPath("$.state.hero.y").value(1))
+                .andExpect(jsonPath("$.events", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.events[0].type").value("HeroMoved"))
+                .andExpect(jsonPath("$.events[0].turn").value(1))
+                .andExpect(jsonPath("$.events[0].data.from.x").value(1))
+                .andExpect(jsonPath("$.events[0].data.to.x").value(2));
     }
 
     @Test
@@ -62,6 +68,7 @@ class GameMovesApiTest {
 
         mockMvc.perform(get("/api/games/{id}", id))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.gameId").value(id))
                 .andExpect(jsonPath("$.turn").value(0));
     }
 
@@ -79,6 +86,7 @@ class GameMovesApiTest {
 
         mockMvc.perform(get("/api/games/{id}", id))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.gameId").value(id))
                 .andExpect(jsonPath("$.turn").value(0));
     }
 
@@ -104,12 +112,12 @@ class GameMovesApiTest {
                                 {
                                   "playerName": "Ada",
                                   "mazeId": "maze-01",
-                                  "levelId": "easy",
+                                  "level": "easy",
                                   "seed": 123
                                 }
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("gameId").asText();
     }
 }

@@ -32,11 +32,11 @@ class GameRestartApiTest {
                                 {"direction":"RIGHT"}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.turn").value(1));
+                .andExpect(jsonPath("$.state.turn").value(1));
 
         mockMvc.perform(post("/api/games/{id}/restart", id))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.gameId").value(id))
                 .andExpect(jsonPath("$.playerName").value("Ada"))
                 .andExpect(jsonPath("$.maze.id").value("maze-01"))
                 .andExpect(jsonPath("$.levelId").value("easy"))
@@ -54,12 +54,12 @@ class GameRestartApiTest {
                                 {
                                   "playerName": "Ada",
                                   "mazeId": "maze-01",
-                                  "levelId": "easy",
+                                  "level": "easy",
                                   "seed": 123
                                 }
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("gameId").asText();
     }
 }
