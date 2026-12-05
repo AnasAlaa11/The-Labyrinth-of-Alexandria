@@ -123,7 +123,10 @@ Ground rules for everyone on the team:
 
 ## API documentation
 
-_To be completed as the REST layer is implemented (resource-oriented endpoints under `/api`)._
+### `GET /api/mazes`
+
+Returns the available mazes in catalogue order. Each item contains `id`, `name`, `width`, and `height`; the
+maze grid is not included in this catalogue summary.
 
 ## Assumptions and design decisions
 
