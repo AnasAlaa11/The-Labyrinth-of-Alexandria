@@ -47,11 +47,11 @@ public final class GameEngine {
      */
     public GameEngine(CellEffectRegistry effects, GemSpawner spawner, CollisionResolver collisions,
                       EventPublisher publisher, Clock clock) {
-        this.effects = effects;
-        this.spawner = spawner;
-        this.collisions = collisions;
-        this.publisher = publisher;
-        this.clock = clock;
+        this.effects = Objects.requireNonNull(effects, "effects");
+        this.spawner = Objects.requireNonNull(spawner, "spawner");
+        this.collisions = Objects.requireNonNull(collisions, "collisions");
+        this.publisher = Objects.requireNonNull(publisher, "publisher");
+        this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     /**
@@ -61,6 +61,7 @@ public final class GameEngine {
      * @param session the new game
      */
     public void start(GameSession session) {
+        Objects.requireNonNull(session, "session");
         publisher.publish(new GameStarted(session.id(), 0, session.setup().playerName(),
                 session.setup().mazeId(), session.setup().levelId(), session.setup().seed(),
                 session.hero().position(), session.hero().lives(), session.maze().exits()));
@@ -72,6 +73,7 @@ public final class GameEngine {
      * @param session   the game
      * @param direction where the hero tries to go
      * @return the events of the turn and the status after it
+     * @throws NullPointerException  if {@code session} or {@code direction} is {@code null}
      * @throws GameFinishedException if the game is already WON or LOST
      * @throws IllegalMoveException  if the target cell is off the grid or a wall; in that case nothing changes,
      *                               no turn is counted and no random number is drawn
@@ -109,7 +111,7 @@ public final class GameEngine {
             events.add(new GameEnded(session.id(), turn, session.status(), session.score(clock.instant())));
         }
         events.forEach(publisher::publish);
-        return new TurnResult(List.copyOf(events), session.status());
+        return new TurnResult(events, session.status());
     }
 
     private void applyHeroEffects(GameSession s, Position stepped, List<DomainEvent> events) {

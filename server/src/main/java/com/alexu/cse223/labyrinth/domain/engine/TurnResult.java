@@ -11,4 +11,9 @@ import java.util.List;
  * @param status the game status after the turn
  */
 public record TurnResult(List<DomainEvent> events, GameStatus status) {
+
+    /** Copies the event list so a result cannot be changed after the turn. */
+    public TurnResult {
+        events = List.copyOf(events);
+    }
 }
