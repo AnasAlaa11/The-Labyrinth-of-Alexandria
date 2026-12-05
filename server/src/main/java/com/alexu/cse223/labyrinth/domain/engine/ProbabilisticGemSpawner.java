@@ -18,14 +18,29 @@ import java.util.Optional;
  */
 public final class ProbabilisticGemSpawner implements GemSpawner {
 
+    private final GameConfig configuredConfig;
+
     /** Creates a stateless spawner; all tuning parameters are read from the supplied session. */
     public ProbabilisticGemSpawner() {
-        // No mutable or global per-game configuration is retained here.
+        this.configuredConfig = null;
+    }
+
+    /**
+     * Creates a spawner with a fixed configuration for legacy callers.
+     *
+     * <p>New callers should use the no-argument constructor so each session supplies its own
+     * configuration.</p>
+     *
+     * @param config fixed gem-spawning rules
+     * @throws NullPointerException if {@code config} is {@code null}
+     */
+    public ProbabilisticGemSpawner(GameConfig config) {
+        this.configuredConfig = Objects.requireNonNull(config, "config");
     }
 
     @Override
     public Optional<Gem> trySpawn(GameSession session, List<DomainEvent> events) {
-        GameConfig config = session.config();
+        GameConfig config = configuredConfig != null ? configuredConfig : session.config();
         double roll = session.random().nextDouble();
         if (roll >= config.gemProbability() || session.gems().size() >= config.maxGems()) {
             return Optional.empty();
