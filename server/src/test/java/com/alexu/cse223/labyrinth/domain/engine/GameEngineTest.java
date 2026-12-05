@@ -10,16 +10,21 @@ import com.alexu.cse223.labyrinth.domain.events.DomainEvent;
 import com.alexu.cse223.labyrinth.domain.events.GameEnded;
 import com.alexu.cse223.labyrinth.domain.events.GameStarted;
 import com.alexu.cse223.labyrinth.domain.events.GemCollected;
+import com.alexu.cse223.labyrinth.domain.events.GemSpawned;
 import com.alexu.cse223.labyrinth.domain.events.HeroMoved;
 import com.alexu.cse223.labyrinth.domain.events.LifeLost;
 import com.alexu.cse223.labyrinth.domain.events.TeleportedThroughLoophole;
+import com.alexu.cse223.labyrinth.domain.model.CellType;
 import com.alexu.cse223.labyrinth.domain.model.Direction;
 import com.alexu.cse223.labyrinth.domain.model.Enemy;
+import com.alexu.cse223.labyrinth.domain.model.GameConfig;
 import com.alexu.cse223.labyrinth.domain.model.GameFinishedException;
 import com.alexu.cse223.labyrinth.domain.model.GameStatus;
 import com.alexu.cse223.labyrinth.domain.model.Gem;
 import com.alexu.cse223.labyrinth.domain.model.IllegalMoveException;
 import com.alexu.cse223.labyrinth.domain.model.Position;
+import com.alexu.cse223.labyrinth.infrastructure.SeededRandomSource;
+import com.alexu.cse223.labyrinth.domain.strategy.RandomWalkStrategy;
 import com.alexu.cse223.labyrinth.support.FixedStrategy;
 import com.alexu.cse223.labyrinth.support.Fixture;
 import com.alexu.cse223.labyrinth.support.ScriptedRandom;
@@ -515,5 +520,130 @@ class GameEngineTest {
         }
         trace.addAll(f.observer.events);
         return trace;
+    }
+
+    // ---------- rejected moves leave no trace (spec step 2)
+
+    @Test
+    void aMoveOffTheGridDrawsNoRandomNumbersAndTouchesNothing() {
+        ScriptedRandom random = new ScriptedRandom().doubles(0.0).ints(0);
+        FixedStrategy strategy = new FixedStrategy(new Position(2, 1));
+        Enemy enemy = new Enemy(1, new Position(1, 1), strategy);
+        Fixture f = new Fixture(TestMazes.of("S.E", "..."), random, List.of(enemy),
+                new ProbabilisticGemSpawner(new GameConfig(1.0, 3)));
+        assertThrows(IllegalMoveException.class, () -> f.engine.play(f.session, Direction.LEFT));
+        assertThrows(IllegalMoveException.class, () -> f.engine.play(f.session, Direction.UP));
+        assertEquals(new Position(0, 0), f.session.hero().position());
+        assertEquals(3, f.session.hero().lives());
+        assertEquals(0, f.session.turn());
+        assertEquals(GameStatus.IN_PROGRESS, f.session.status());
+        assertEquals(0, random.draws, "a rejected move must not draw a random number (no spawn roll)");
+        assertEquals(0, strategy.calls, "a rejected move must not ask enemies to move");
+        assertEquals(new Position(1, 1), enemy.position());
+        assertTrue(f.session.gems().isEmpty());
+        assertTrue(f.observer.events.isEmpty());
+    }
+
+    @Test
+    void rejectedMovesInTheMiddleOfAGameDoNotChangeTheSeededReplay() {
+        Replay clean = replay(42L, false);
+        Replay noisy = replay(42L, true);
+        assertTrue(noisy.rejected() > 0, "the noisy run must really contain rejected moves");
+        assertFalse(clean.events().isEmpty());
+        assertEquals(clean.events(), noisy.events());
+        assertEquals(clean.positions(), noisy.positions());
+    }
+
+    private record Replay(List<DomainEvent> events, List<Object> positions, int rejected) {
+    }
+
+    private Replay replay(long seed, boolean tryIllegalMovesFirst) {
+        var maze = TestMazes.of(
+                "##########",
+                "#S.......#",
+                "#........#",
+                "#........#",
+                "#........#",
+                "#.......E#",
+                "##########");
+        var strategy = new RandomWalkStrategy();
+        Fixture f = new Fixture(maze, new SeededRandomSource(seed),
+                List.of(new Enemy(1, new Position(7, 1), strategy), new Enemy(2, new Position(3, 4), strategy)),
+                new ProbabilisticGemSpawner(new GameConfig(0.5, 3)));
+        Direction[] script = {Direction.RIGHT, Direction.DOWN, Direction.RIGHT, Direction.DOWN, Direction.LEFT,
+                Direction.UP, Direction.RIGHT, Direction.RIGHT, Direction.DOWN, Direction.LEFT, Direction.UP,
+                Direction.RIGHT, Direction.DOWN, Direction.RIGHT, Direction.UP, Direction.DOWN};
+        List<Object> positions = new java.util.ArrayList<>();
+        int rejected = 0;
+        for (Direction d : script) {
+            if (f.session.isFinished()) {
+                break;
+            }
+            if (tryIllegalMovesFirst) {
+                for (Direction bad : Direction.values()) {
+                    Position target = f.session.hero().position().translate(bad);
+                    if (!maze.inBounds(target) || maze.typeAt(target) == CellType.WALL) {
+                        assertThrows(IllegalMoveException.class, () -> f.engine.play(f.session, bad));
+                        rejected++;
+                        break;
+                    }
+                }
+            }
+            try {
+                f.engine.play(f.session, d);
+            } catch (IllegalMoveException ignored) {
+                positions.add("rejected");
+            }
+            positions.add(f.session.hero().position());
+            f.session.enemies().forEach(e -> positions.add(e.position()));
+        }
+        return new Replay(List.copyOf(f.observer.events), positions, rejected);
+    }
+
+    // ---------- gem spawning through the engine (spec step 7)
+
+    @Test
+    void gemsOnTheBoardNeverExceedGAndEverySpawnLandsOnAFreeFloorCell() {
+        Enemy parked = new Enemy(1, new Position(3, 3), new FixedStrategy());
+        Fixture f = new Fixture(
+                TestMazes.of("#######", "#S....#", "#.....#", "#.....#", "#....E#", "#######"),
+                new SeededRandomSource(11L), List.of(parked),
+                new ProbabilisticGemSpawner(new GameConfig(1.0, 2)));
+        int mostGemsSeen = 0;
+        int spawns = 0;
+        for (int turn = 0; turn < 40; turn++) {
+            TurnResult r = f.engine.play(f.session, turn % 2 == 0 ? Direction.RIGHT : Direction.LEFT);
+            List<Gem> gems = f.session.gems();
+            assertTrue(gems.size() <= 2, "more than G gems on the board after turn " + (turn + 1));
+            assertEquals(gems.size(), gems.stream().map(Gem::position).distinct().count(), "two gems share a cell");
+            mostGemsSeen = Math.max(mostGemsSeen, gems.size());
+            for (GemSpawned s : r.events().stream().filter(GemSpawned.class::isInstance)
+                    .map(GemSpawned.class::cast).toList()) {
+                spawns++;
+                assertEquals(CellType.FLOOR, f.session.maze().typeAt(s.at()));
+                assertFalse(s.at().equals(f.session.hero().position()), "gem spawned under the hero");
+                assertFalse(s.at().equals(parked.position()), "gem spawned under an enemy");
+            }
+        }
+        assertEquals(2, mostGemsSeen, "with p = 1 the board must fill up to G");
+        assertTrue(spawns >= 2);
+    }
+
+    // ---------- event order when contact and spawn share a turn
+
+    @Test
+    void enemyContactAfterEnemyMovementIsPublishedBeforeTheGemSpawnOfTheSameTurn() {
+        ScriptedRandom random = new ScriptedRandom().doubles(0.0).ints(0);
+        Enemy enemy = new Enemy(1, new Position(3, 1), new FixedStrategy(new Position(2, 1)));
+        Fixture f = new Fixture(TestMazes.of(CORRIDOR), random, List.of(enemy),
+                new ProbabilisticGemSpawner(new GameConfig(1.0, 3)));
+        TurnResult r = f.engine.play(f.session, Direction.RIGHT);
+        assertEquals(List.of("HeroMoved", "LifeLost", "GemSpawned"),
+                r.events().stream().map(DomainEvent::type).toList());
+        assertEquals(LifeLost.ENEMY_CONTACT, ((LifeLost) r.events().get(1)).cause());
+        // Free floor cells in row-major order are (3,1), (4,1), (5,1); the enemy stands on (2,1).
+        assertEquals(new Position(3, 1), ((GemSpawned) r.events().get(2)).at());
+        assertEquals(2, random.draws);
+        assertEquals(r.events(), f.observer.events);
     }
 }

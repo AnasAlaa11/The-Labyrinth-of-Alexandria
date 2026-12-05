@@ -333,4 +333,38 @@ class EngineComponentsTest {
         }
         return placed;
     }
+
+    @Test
+    void spawnerNeverPlacesAGemOnTheHeroWhenTheHeroStandsOnAFloorCell() {
+        // Floor cells: (2,1) hero, (3,1) enemy, (4,1) gem, so only (1,2), (2,2), (4,2) are free.
+        ScriptedRandom random = new ScriptedRandom().doubles(0.0, 0.0, 0.0, 0.0);
+        GameSession s = session(random, List.of(new Enemy(1, new Position(3, 1), new FixedStrategy())));
+        s.hero().moveTo(new Position(2, 1));
+        s.addGem(new Gem(new Position(4, 1)));
+        ProbabilisticGemSpawner spawner = new ProbabilisticGemSpawner(new GameConfig(1.0, 99));
+        List<Position> placed = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            placed.add(spawner.trySpawn(s, new ArrayList<>()).orElseThrow().position());
+        }
+        assertEquals(List.of(new Position(1, 2), new Position(2, 2), new Position(4, 2)), placed);
+        assertTrue(spawner.trySpawn(s, new ArrayList<>()).isEmpty(), "no free cell is left");
+        assertEquals(4, s.gems().size());
+    }
+
+    @Test
+    void spawnFrequencyOverManyTurnsMatchesTheConfiguredProbability() {
+        GameSession s = session(new SeededRandomSource(2026L), List.of());
+        ProbabilisticGemSpawner spawner = new ProbabilisticGemSpawner(new GameConfig(0.15, 3));
+        int trials = 4000;
+        int spawned = 0;
+        for (int i = 0; i < trials; i++) {
+            Optional<Gem> gem = spawner.trySpawn(s, new ArrayList<>());
+            if (gem.isPresent()) {
+                spawned++;
+                s.removeGemAt(gem.get().position());
+            }
+        }
+        // Expected 600 with a standard deviation of about 23; the seed is fixed, so this can never flake.
+        assertTrue(spawned > 0.12 * trials && spawned < 0.18 * trials, "spawned " + spawned + " of " + trials);
+    }
 }

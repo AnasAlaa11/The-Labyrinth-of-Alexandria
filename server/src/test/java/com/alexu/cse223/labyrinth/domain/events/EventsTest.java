@@ -1,6 +1,7 @@
 package com.alexu.cse223.labyrinth.domain.events;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -22,6 +23,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class EventsTest {
@@ -252,5 +254,168 @@ class EventsTest {
         assertEquals(1, sink.size());
         assertEquals("HeroMoved", sink.get(0).type());
         assertTrue(f.observer.events.isEmpty(), "the fixture's own bus was never used");
+    }
+
+    // ---------- event records as values
+
+    @Test
+    void eventsAreValueObjectsWithEqualsAndHashCode() {
+        List<DomainEvent> first = oneOfEveryEvent();
+        List<DomainEvent> second = oneOfEveryEvent();
+        assertEquals(first, second);
+        for (int i = 0; i < first.size(); i++) {
+            assertEquals(first.get(i).hashCode(), second.get(i).hashCode());
+        }
+        Position a = new Position(1, 1);
+        Position b = new Position(2, 1);
+        assertNotEquals(new HeroMoved("g", 1, a, b), new HeroMoved("g", 2, a, b));
+        assertNotEquals(new HeroMoved("g", 1, a, b), new HeroMoved("h", 1, a, b));
+        assertNotEquals(new HeroMoved("g", 1, a, b), new TeleportedThroughLoophole("g", 1, a, b));
+    }
+
+    @Test
+    void everyEventKeepsTheValuesItWasBuiltWith() {
+        Position a = new Position(1, 1);
+        Position b = new Position(2, 1);
+        GameStarted started = new GameStarted("g", 0, "omar", "maze", "easy", 7L, a, 3, List.of(b));
+        assertEquals("omar", started.playerName());
+        assertEquals("maze", started.mazeId());
+        assertEquals("easy", started.levelId());
+        assertEquals(7L, started.seed());
+        assertEquals(a, started.hero());
+        assertEquals(3, started.lives());
+        assertEquals(List.of(b), started.exits());
+        GemCollected collected = new GemCollected("g", 4, b, 4, 2);
+        assertEquals(b, collected.at());
+        assertEquals(4, collected.livesRemaining());
+        assertEquals(2, collected.gemsCollected());
+        Score score = new Score(1, 3, 3, Duration.ofSeconds(5));
+        GameEnded ended = new GameEnded("g", 3, GameStatus.LOST, score);
+        assertEquals(GameStatus.LOST, ended.result());
+        assertEquals(score, ended.score());
+        assertEquals(new Position(2, 1), new TeleportedThroughLoophole("g", 1, a, b).to());
+        assertEquals(a, new TeleportedThroughLoophole("g", 1, a, b).from());
+    }
+
+    // ---------- subscribing and unsubscribing during delivery
+
+    @Test
+    void anObserverSubscribedDuringDeliveryMissesThatEventButHearsTheNext() {
+        SimpleEventBus bus = new SimpleEventBus();
+        RecordingObserver late = new RecordingObserver();
+        bus.subscribe(e -> bus.subscribe(late));
+        bus.publish(new GameDeleted("g", 1));
+        assertTrue(late.events.isEmpty());
+        bus.publish(new GameDeleted("g", 2));
+        assertEquals(1, late.events.size());
+        assertEquals(2, late.events.get(0).turn());
+    }
+
+    @Test
+    void anObserverUnsubscribedDuringDeliveryStillHearsTheEventBeingDelivered() {
+        SimpleEventBus bus = new SimpleEventBus();
+        RecordingObserver victim = new RecordingObserver();
+        bus.subscribe(e -> bus.unsubscribe(victim));
+        bus.subscribe(victim);
+        bus.publish(new GameDeleted("g", 1));
+        bus.publish(new GameDeleted("g", 2));
+        assertEquals(1, victim.events.size());
+    }
+
+    @Test
+    void concurrentPublishingAndSubscribingLosesNoEventForAStableObserver() throws InterruptedException {
+        SimpleEventBus bus = new SimpleEventBus();
+        AtomicInteger stableCount = new AtomicInteger();
+        bus.subscribe(e -> stableCount.incrementAndGet());
+        int publishers = 4;
+        int perPublisher = 500;
+        AtomicInteger failures = new AtomicInteger();
+        List<Thread> threads = new ArrayList<>();
+        for (int t = 0; t < publishers; t++) {
+            threads.add(new Thread(() -> {
+                try {
+                    for (int i = 0; i < perPublisher; i++) {
+                        bus.publish(new GameDeleted("g", i));
+                    }
+                } catch (RuntimeException ex) {
+                    failures.incrementAndGet();
+                }
+            }));
+        }
+        threads.add(new Thread(() -> {
+            try {
+                for (int i = 0; i < 500; i++) {
+                    GameObserver churn = e -> { };
+                    bus.subscribe(churn);
+                    bus.unsubscribe(churn);
+                }
+            } catch (RuntimeException ex) {
+                failures.incrementAndGet();
+            }
+        }));
+        threads.forEach(Thread::start);
+        for (Thread t : threads) {
+            t.join();
+        }
+        assertEquals(0, failures.get());
+        assertEquals(publishers * perPublisher, stableCount.get());
+    }
+
+    // ---------- engine integration
+
+    @Test
+    void startingTheSameGameAgainRepublishesGameStartedWithTheSameInitialValues() {
+        Fixture f = new Fixture(TestMazes.of("#####", "#S.E#", "#####"), new ScriptedRandom(), List.of());
+        f.engine.start(f.session);
+        f.engine.start(f.session);
+        List<GameStarted> started = f.observer.ofType(GameStarted.class);
+        assertEquals(2, started.size());
+        assertEquals(started.get(0), started.get(1));
+        assertEquals(0, started.get(1).turn());
+    }
+
+    @Test
+    void eventsOfATurnCarryTheValuesOfTheGameState() {
+        Fixture f = new Fixture(TestMazes.of("######", "#S..E#", "######"), new ScriptedRandom(), List.of());
+        f.session.addGem(new Gem(new Position(2, 1)));
+        f.engine.play(f.session, Direction.RIGHT);
+        assertEquals(List.of(
+                new HeroMoved("g1", 1, new Position(1, 1), new Position(2, 1)),
+                new GemCollected("g1", 1, new Position(2, 1), 4, 1)), f.observer.events);
+    }
+
+    @Test
+    void aRejectedMoveAndAFinishedGamePublishNothingAndEachEventIsPublishedOnce() {
+        Fixture f = new Fixture(TestMazes.of("####", "#SE#", "####"), new ScriptedRandom(), List.of());
+        assertThrows(com.alexu.cse223.labyrinth.domain.model.IllegalMoveException.class,
+                () -> f.engine.play(f.session, Direction.UP));
+        assertTrue(f.observer.events.isEmpty());
+        f.engine.play(f.session, Direction.RIGHT);
+        assertEquals(List.of("HeroMoved", "GameEnded"), f.observer.events.stream().map(DomainEvent::type).toList());
+        assertThrows(com.alexu.cse223.labyrinth.domain.model.GameFinishedException.class,
+                () -> f.engine.play(f.session, Direction.LEFT));
+        assertEquals(2, f.observer.events.size());
+    }
+
+    /**
+     * Scope check for {@link GameDeleted}: the tests above publish it straight to the bus, which proves the event
+     * type and the bus behaviour only. The engine must never publish it; deleting a game is the job of the
+     * session-management component, which does not exist yet.
+     */
+    @Test
+    void theEngineNeverPublishesGameDeletedNotEvenWhenAGameIsWonOrLost() {
+        Fixture won = new Fixture(TestMazes.of("####", "#SE#", "####"), new ScriptedRandom(), List.of());
+        won.engine.start(won.session);
+        won.engine.play(won.session, Direction.RIGHT);
+        Fixture lost = new Fixture(TestMazes.of("#####", "#SWE#", "#####"), new ScriptedRandom(), List.of());
+        lost.session.hero().loseLife();
+        lost.session.hero().loseLife();
+        lost.engine.play(lost.session, Direction.RIGHT);
+        assertEquals(GameStatus.WON, won.session.status());
+        assertEquals(GameStatus.LOST, lost.session.status());
+        assertEquals(3, won.observer.events.size());
+        assertEquals(3, lost.observer.events.size());
+        assertTrue(won.observer.ofType(GameDeleted.class).isEmpty());
+        assertTrue(lost.observer.ofType(GameDeleted.class).isEmpty());
     }
 }

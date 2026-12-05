@@ -22,11 +22,34 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * The single owner of the turn rules. One accepted move runs, in this order:
- * (1) hero moves, (2) effects of the new cell, (3) contact check, gem pick-up, (4) every enemy moves one cell
- * (in id order), (5) contact re-check, (6) gem spawn trial, (7) events are published.
- * If the game ends in step 2 or 3 the turn stops there: no enemy moves and no gem spawns (decision D-14).
- * The engine only knows the {@link EventPublisher} interface; it has no idea who displays the events.
+ * The single owner of the turn rules. It needs no Spring, no HTTP and no controller: it is a plain object whose
+ * collaborators are injected, so JUnit tests drive it directly. One call of {@link #play} runs these steps:
+ * <ol>
+ *   <li>Validate: the session and direction are not {@code null}, the game is not finished, and the target cell
+ *       is on the grid and not a WALL. A rejected move throws before anything changes: no turn is counted, no
+ *       enemy is asked to move, no random number is drawn and no event is published.</li>
+ *   <li>The hero moves one cell and {@code HeroMoved} is recorded; the turn counter advances.</li>
+ *   <li>The effect of the entered cell is applied through the {@link CellEffectRegistry} (well: lose a life;
+ *       loophole: teleport; exit: win). Contact is resolved here too, which covers a hero that walked onto an
+ *       enemy. Only without contact does the hero pick up a gem on its cell (a contact cancels the pick-up and
+ *       the gem stays).</li>
+ *   <li>If the game is WON or LOST the turn ends: no enemy moves and no gem spawn is tried (decision D-14).</li>
+ *   <li>Otherwise every enemy moves one cell in ascending id order, each seeing the cells of the others as they
+ *       are at that moment, and contact is checked again. If that contact costs the last life the turn ends
+ *       without a spawn trial.</li>
+ *   <li>If the game is still running the gem spawner is asked once. It never exceeds G gems and only uses a
+ *       FLOOR cell free of the hero, of enemies and of other gems, chosen in row-major order.</li>
+ *   <li>If the game ended, {@code GameEnded} is appended as the last event.</li>
+ *   <li>The events are published once each, in the order they happened, and returned in a {@link TurnResult}.</li>
+ * </ol>
+ * Adopted decisions: arriving through a loophole never triggers the partner, because effects run once per hero
+ * move on the cell the hero stepped on (D-16); enemies may never stand on WALL, WELL, LOOPHOLE, ENTRANCE or EXIT
+ * (D-21), so the respawn can never cause a second contact; a gem is consumed even at five lives (D-23); events
+ * are published after the whole turn has been resolved and a failing observer cannot abort it (D-31).
+ * <p>
+ * The engine only knows the {@link EventPublisher} interface; it has no idea who displays the events. It also
+ * never publishes {@code GameDeleted}: removing a game is a session-management concern, not a turn.
+ * All randomness comes from the session's injected {@code RandomSource}; the engine itself draws nothing.
  */
 public final class GameEngine {
 
