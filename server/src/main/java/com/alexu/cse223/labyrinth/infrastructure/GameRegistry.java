@@ -11,6 +11,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Process-wide game data store. Its explicit singleton construction is independent of Spring's bean scope.
+ *
+ * <p>The concurrent map makes individual repository operations (including ID collision checks) atomic.
+ * It does not serialize mutations performed on a mutable {@link GameSession} after it has been retrieved.
+ * Same-game request serialization therefore belongs at the application/facade operation boundary and is
+ * not claimed by this repository.</p>
  */
 public final class GameRegistry implements GameRepository {
 

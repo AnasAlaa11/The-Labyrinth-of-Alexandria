@@ -58,6 +58,16 @@ class JsonMazeAdapterTest {
     }
 
     @Test
+    void rejectsNonPositiveDimensionsAndNullPortalEntriesAsMazeLoadErrors() {
+        assertThrows(MazeLoadException.class,
+                () -> new JsonMazeAdapter(new EditorMazeFile("bad", "Bad", -1, 1, List.of("."), List.of())).load());
+        assertThrows(MazeLoadException.class,
+                () -> new JsonMazeAdapter(new EditorMazeFile("bad", "Bad", 1, 1, List.of("."),
+                        java.util.Arrays.asList((Portal) null))).load());
+        assertThrows(NullPointerException.class, () -> new JsonMazeAdapter((EditorMazeFile) null));
+    }
+
+    @Test
     void rejectsInconsistentDimensionsAndMissingParts() {
         assertThrows(MazeLoadException.class,
                 () -> new JsonMazeAdapter(new EditorMazeFile("t", "t", 3, 2, List.of("###"), List.of())).load());

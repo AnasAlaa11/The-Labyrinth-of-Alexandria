@@ -104,6 +104,14 @@ class MazeCatalogueTest {
     }
 
     @Test
+    void aSourceReturningNoDefinitionGivesAClearErrorWithItsName() {
+        MazeLoadException error = assertThrows(MazeLoadException.class,
+                () -> catalogue(source("empty-source", null)));
+        assertTrue(error.getMessage().contains("empty-source"));
+        assertTrue(error.getMessage().contains("no definition"));
+    }
+
+    @Test
     void aSourceThatCannotLoadGivesAClearErrorWithItsName() {
         MazeSource missing = new MazeSource() {
             @Override

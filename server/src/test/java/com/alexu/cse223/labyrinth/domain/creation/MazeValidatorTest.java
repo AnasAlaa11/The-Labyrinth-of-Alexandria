@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.alexu.cse223.labyrinth.domain.model.CellType;
 import com.alexu.cse223.labyrinth.domain.model.InvalidMazeException;
 import com.alexu.cse223.labyrinth.domain.model.MazeDefinition;
+import com.alexu.cse223.labyrinth.domain.model.Position;
 import com.alexu.cse223.labyrinth.support.TestMazes;
 import java.util.Arrays;
 import java.util.Map;
@@ -14,6 +15,41 @@ import org.junit.jupiter.api.Test;
 class MazeValidatorTest {
 
     private final MazeValidator validator = new MazeValidator();
+
+    @Test
+    void rejectsMissingOrEmptyDefinitionsWithDomainExceptions() {
+        assertThrows(InvalidMazeException.class, () -> validator.validate(null));
+        assertThrows(InvalidMazeException.class,
+                () -> validator.validate(new MazeDefinition("missing-grid", "Missing grid", null, Map.of())));
+        assertThrows(InvalidMazeException.class,
+                () -> validator.validate(new MazeDefinition("empty-grid", "Empty grid", new CellType[0][], Map.of())));
+        assertThrows(InvalidMazeException.class,
+                () -> validator.validate(new MazeDefinition("empty-row", "Empty row", new CellType[][] {null}, Map.of())));
+    }
+
+    @Test
+    void rejectsLoopholePairsWithMissingEndpointsAsDomainErrors() {
+        MazeDefinition valid = TestMazes.definition(
+                "########", "#S.....#", "#......#", "#......#",
+                "#......#", "#......#", "#.....E#", "########");
+        Map<Position, Position> pairs = new java.util.HashMap<>();
+        pairs.put(null, new Position(2, 2));
+        MazeDefinition malformed = new MazeDefinition(valid.id(), valid.name(), valid.cells(), pairs);
+        assertThrows(InvalidMazeException.class, () -> validator.validate(malformed));
+    }
+
+    @Test
+    void rejectsMoreThanOneEntrance() {
+        assertThrows(InvalidMazeException.class, () -> validator.validate(TestMazes.definition(
+                "########",
+                "#S...S.#",
+                "#......#",
+                "#......#",
+                "#......#",
+                "#......#",
+                "#.....E#",
+                "########")));
+    }
 
     @Test
     void acceptsAnOpenEightByEightMaze() {
