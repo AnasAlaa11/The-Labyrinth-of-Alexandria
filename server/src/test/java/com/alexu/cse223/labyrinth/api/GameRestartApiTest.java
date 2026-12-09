@@ -1,9 +1,12 @@
 package com.alexu.cse223.labyrinth.api;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +37,7 @@ class GameRestartApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state.turn").value(1));
 
-        mockMvc.perform(post("/api/games/{id}/restart", id))
+        MvcResult restartResult = mockMvc.perform(post("/api/games/{id}/restart", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.gameId").value(id))
                 .andExpect(jsonPath("$.playerName").value("Ada"))
@@ -44,7 +47,23 @@ class GameRestartApiTest {
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
                 .andExpect(jsonPath("$.turn").value(0))
                 .andExpect(jsonPath("$.hero.lives").value(3))
-                .andExpect(jsonPath("$.hero.gemsCollected").value(0));
+                .andExpect(jsonPath("$.hero.gemsCollected").value(0))
+                .andReturn();
+
+        JsonNode restartedState = objectMapper.readTree(restartResult.getResponse().getContentAsString());
+        MvcResult hudResult = mockMvc.perform(get("/api/games/{id}/hud", id))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode restartedHud = objectMapper.readTree(hudResult.getResponse().getContentAsString());
+
+        assertEquals(restartedState.get("levelId").asText(), restartedHud.get("levelId").asText());
+        assertEquals(0, restartedHud.get("turns").asInt());
+        assertEquals(restartedState.get("hero").get("x").asInt(),
+                restartedHud.get("position").get("x").asInt());
+        assertEquals(restartedState.get("hero").get("y").asInt(),
+                restartedHud.get("position").get("y").asInt());
+        assertEquals(3, restartedHud.get("lives").asInt());
+        assertEquals(0, restartedHud.get("gems").asInt());
     }
 
     private String createGameAndReadId() throws Exception {

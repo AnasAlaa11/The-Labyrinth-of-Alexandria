@@ -33,6 +33,11 @@ public final class HudProjector implements GameObserver {
         this.mazeLookup = Objects.requireNonNull(mazeLookup, "mazeLookup");
     }
 
+    /**
+     * Applies a published domain fact to the event-fed HUD projection.
+     *
+     * @param event domain event to project
+     */
     @Override
     public void onEvent(DomainEvent event) {
         Objects.requireNonNull(event, "event");
@@ -41,6 +46,7 @@ public final class HudProjector implements GameObserver {
             projections.put(started.gameId(), new Projection(
                     started.gameId(),
                     started.playerName(),
+                    started.levelId(),
                     GameStatus.IN_PROGRESS.name(),
                     started.lives(),
                     started.hero(),
@@ -69,19 +75,19 @@ public final class HudProjector implements GameObserver {
         if (event instanceof LifeLost lost) {
             Projection positioned = withPosition(current, lost.respawn(), lost.turn());
             return new Projection(
-                    positioned.gameId(), positioned.playerName(), positioned.status(),
+                    positioned.gameId(), positioned.playerName(), positioned.levelId(), positioned.status(),
                     lost.livesRemaining(), positioned.position(), positioned.bearing(),
                     positioned.gems(), positioned.turns(), positioned.mazeId());
         }
         if (event instanceof GemCollected collected) {
             return new Projection(
-                    current.gameId(), current.playerName(), current.status(),
+                    current.gameId(), current.playerName(), current.levelId(), current.status(),
                     collected.livesRemaining(), current.position(), current.bearing(),
                     collected.gemsCollected(), collected.turn(), current.mazeId());
         }
         if (event instanceof GameEnded ended) {
             return new Projection(
-                    current.gameId(), current.playerName(), ended.result().name(),
+                    current.gameId(), current.playerName(), current.levelId(), ended.result().name(),
                     current.lives(), current.position(), current.bearing(),
                     current.gems(), ended.turn(), current.mazeId());
         }
@@ -91,7 +97,7 @@ public final class HudProjector implements GameObserver {
     private Projection withPosition(Projection current, Position position, int turn) {
         Maze maze = Objects.requireNonNull(mazeLookup.apply(current.mazeId()), "maze");
         return new Projection(
-                current.gameId(), current.playerName(), current.status(),
+                current.gameId(), current.playerName(), current.levelId(), current.status(),
                 current.lives(), position, bearing(maze, position), current.gems(), turn,
                 current.mazeId());
     }
@@ -145,9 +151,11 @@ public final class HudProjector implements GameObserver {
         };
     }
 
+    /** Immutable HUD state; the level identity is retained for the full game lifecycle. */
     public record Projection(
             String gameId,
             String playerName,
+            String levelId,
             String status,
             int lives,
             Position position,

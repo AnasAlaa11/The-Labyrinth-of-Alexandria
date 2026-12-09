@@ -44,6 +44,12 @@ public class GameController {
         return toResponse(gameFacade.getGame(id));
     }
 
+    /**
+     * Reads the current HUD view from the application facade and maps it to the REST contract.
+     *
+     * @param id identifier of the game whose HUD is requested
+     * @return the event-fed HUD response including the current level identifier
+     */
     @GetMapping("/{id}/hud")
     public GameHudResponse getHud(@PathVariable String id) {
         GameHudView hud = gameFacade.getHud(id);
@@ -55,7 +61,7 @@ public class GameController {
         GameStateResponse.PositionResponse position = new GameStateResponse.PositionResponse(
                 hud.position().x(), hud.position().y());
         return new GameHudResponse(
-                hud.gameId(), hud.playerName(), hud.status(), hud.lives(), position,
+                hud.gameId(), hud.playerName(), hud.levelId(), hud.status(), hud.lives(), position,
                 hud.bearing(), hud.gems(), hud.turns(), score);
     }
 
