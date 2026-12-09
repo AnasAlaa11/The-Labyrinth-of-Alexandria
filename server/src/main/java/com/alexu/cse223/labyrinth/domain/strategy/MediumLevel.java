@@ -1,11 +1,8 @@
 package com.alexu.cse223.labyrinth.domain.strategy;
 
 import com.alexu.cse223.labyrinth.domain.model.EnemyMovementStrategy;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 /** Factory Method creator for the Medium level; creates radius-configured greedy chase movement. */
-@Component
 public final class MediumLevel extends AbstractLevel {
 
     private final int sensingRadius;
@@ -19,8 +16,8 @@ public final class MediumLevel extends AbstractLevel {
      * @throws IllegalArgumentException if the sensing radius is negative
      */
     public MediumLevel(
-            @Value("${labyrinth.level.medium.enemy-count}") int enemyCount,
-            @Value("${labyrinth.strategy.medium.sensing-radius}") int sensingRadius) {
+            int enemyCount,
+            int sensingRadius) {
         super("medium", "Medium", enemyCount);
         if (sensingRadius < 0) {
             throw new IllegalArgumentException("medium sensing radius must be non-negative");

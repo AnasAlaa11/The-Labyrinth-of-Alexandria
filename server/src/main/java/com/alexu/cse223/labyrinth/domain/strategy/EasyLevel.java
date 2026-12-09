@@ -1,11 +1,8 @@
 package com.alexu.cse223.labyrinth.domain.strategy;
 
 import com.alexu.cse223.labyrinth.domain.model.EnemyMovementStrategy;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 /** Factory Method creator for the Easy level; creates random-walk enemy movement. */
-@Component
 public final class EasyLevel extends AbstractLevel {
 
     /**
@@ -13,7 +10,7 @@ public final class EasyLevel extends AbstractLevel {
      *
      * @param enemyCount configured count from {@code labyrinth.level.easy.enemy-count}
      */
-    public EasyLevel(@Value("${labyrinth.level.easy.enemy-count}") int enemyCount) {
+    public EasyLevel(int enemyCount) {
         super("easy", "Easy", enemyCount);
     }
 
