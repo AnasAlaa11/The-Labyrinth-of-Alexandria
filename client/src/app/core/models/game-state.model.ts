@@ -84,8 +84,8 @@ export interface GameHudModel {
     livesRemaining: number;
     elapsedSeconds: number;
   };
-  /** Added by the API integration owner; absent on the received backend snapshot. */
-  levelId?: string;
+  /** The level identifier propagated through the server's HUD event projection. */
+  levelId: string;
 }
 
 export type { Direction };

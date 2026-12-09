@@ -22,7 +22,7 @@ import { GameState } from '../../../core/models/game-state.model';
       </div>
       <div class="info-cell">
         <span class="info-label">CURRENT LEVEL</span>
-        <strong class="info-value level-value">{{ state.levelId }}</strong>
+        <strong class="info-value level-value">{{ levelId ?? state.levelId }}</strong>
       </div>
     </div>
   `,
@@ -41,4 +41,5 @@ import { GameState } from '../../../core/models/game-state.model';
 })
 export class GameInfoComponent {
   @Input({ required: true }) state!: GameState;
+  @Input() levelId: string | null = null;
 }

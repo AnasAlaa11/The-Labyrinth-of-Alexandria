@@ -28,7 +28,7 @@ describe('GameComponent', () => {
       tiles: [['ENTRANCE', 'FLOOR'], ['FLOOR', 'EXIT']] }
   };
   const hud: GameHudModel = {
-    gameId: 'game-1', playerName: 'Explorer', status: 'IN_PROGRESS', lives: 3,
+    gameId: 'game-1', playerName: 'Explorer', levelId: 'easy', status: 'IN_PROGRESS', lives: 3,
     position: { x: 1, y: 1 }, bearing: 'EAST', gems: 0, turns: 1,
     score: { gemsCollected: 0, turns: 1, livesRemaining: 3, elapsedSeconds: 2 }
   };
