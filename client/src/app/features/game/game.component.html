@@ -1,0 +1,91 @@
+<main class="game-page">
+  <header class="game-topbar">
+    <a class="brand" href="/" aria-label="Labyrinth of Alexandria home">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+      <span class="brand-copy"><strong>THE ALEXANDRIA</strong><small>LABYRINTH EXPEDITION</small></span>
+    </a>
+    <div class="game-topbar-actions">
+      <span class="session-code">SESSION / {{ gameId.slice(0, 8) }}</span>
+      <button type="button" class="quiet-button" [disabled]="isMoving || isRestarting || isLeaving" (click)="leaveGame()">
+        {{ isLeaving ? 'CLOSING…' : 'ABANDON EXPEDITION' }}
+      </button>
+    </div>
+  </header>
+
+  <section class="game-content">
+    <div class="game-intro">
+      <div>
+        <p class="eyebrow"><span class="eyebrow-line"></span> FIELD OPERATIONS</p>
+        <h1>The maze is <em>alive.</em></h1>
+        <p class="intro-subtitle">Every move is resolved by the expedition server. Your instruments report the confirmed result.</p>
+      </div>
+      <div class="control-hint"><span class="keyboard-icon">⌘</span><span><strong>KEYBOARD READY</strong><small>↑ ↓ ← → &nbsp; / &nbsp; W A S D</small></span></div>
+    </div>
+
+    <div class="alert alert--error" role="alert" *ngIf="errorMessage">
+      <span class="alert-icon">!</span><span>{{ errorMessage }}</span>
+      <button type="button" aria-label="Dismiss message" (click)="errorMessage = ''">×</button>
+    </div>
+    <div class="alert alert--info" role="status" *ngIf="hudMessage">
+      <span class="alert-icon">i</span><span>{{ hudMessage }}</span>
+      <button type="button" aria-label="Dismiss message" (click)="hudMessage = ''">×</button>
+    </div>
+
+    <div class="loading-panel" *ngIf="loading">
+      <span class="loading-orbit" aria-hidden="true"></span>
+      <strong>RESTORING EXPEDITION</strong>
+      <small>Retrieving the latest confirmed state…</small>
+    </div>
+
+    <ng-container *ngIf="state$ | async as state">
+      <app-hud *ngIf="!gameUnavailable" [state]="state" [hud]="hud$ | async" [events]="(events$ | async) ?? []" />
+
+      <div class="game-layout" *ngIf="!gameUnavailable">
+        <app-board [state]="state" [disabled]="isMoving || isRestarting || isLeaving || state.status !== 'IN_PROGRESS'"
+          [moving]="isMoving" (moveRequested)="requestMove($event)" />
+
+        <aside class="side-panel">
+          <section class="side-card route-card">
+            <span class="side-kicker">EXPEDITION RECORD</span>
+            <h2>{{ state.playerName }}</h2>
+            <div class="record-line"><span>Maze</span><strong>{{ state.maze.name }}</strong></div>
+            <div class="record-line"><span>Level</span><strong>{{ state.levelId }}</strong></div>
+            <div class="record-line"><span>Seed</span><strong>{{ state.seed }}</strong></div>
+            <div class="record-line"><span>Game status</span><strong>{{ state.status }}</strong></div>
+          </section>
+
+          <section class="side-card legend-card">
+            <span class="side-kicker">FIELD NOTES</span>
+            <h3>Stay aware</h3>
+            <p>The map and HUD update from the last confirmed server response. Walls, guardians and hazards are resolved on the server.</p>
+            <div class="rule-note"><span>✦</span><span>One request at a time. Wait for confirmation before the next move.</span></div>
+          </section>
+
+          <button class="restart-button" type="button" [disabled]="isMoving || isRestarting || isLeaving"
+            (click)="restartGame()">
+            {{ isRestarting ? 'RESETTING…' : '↻  RESTART EXPEDITION' }}
+          </button>
+        </aside>
+      </div>
+
+      <section class="terminal-panel terminal-panel--won" *ngIf="!gameUnavailable && state.status === 'WON'" role="status">
+        <span class="terminal-emblem">✦</span>
+        <div><span class="side-kicker">MISSION ACCOMPLISHED</span><h2>You found the way out.</h2><p>The server has confirmed your escape. Your final expedition record is shown above.</p></div>
+        <button type="button" (click)="restartGame()" [disabled]="isRestarting">Play again</button>
+      </section>
+      <section class="terminal-panel terminal-panel--lost" *ngIf="!gameUnavailable && state.status === 'LOST'" role="status">
+        <span class="terminal-emblem">!</span>
+        <div><span class="side-kicker">EXPEDITION ENDED</span><h2>The labyrinth keeps you.</h2><p>The server has confirmed that no lives remain. Restart to prepare another attempt.</p></div>
+        <button type="button" (click)="restartGame()" [disabled]="isRestarting">Try again</button>
+      </section>
+    </ng-container>
+
+    <div class="missing-panel" *ngIf="!loading && gameUnavailable">
+      <strong>Expedition unavailable</strong>
+      <p>The game session could not be restored.</p>
+      <button type="button" (click)="returnToSetup()">Return to setup</button>
+    </div>
+  </section>
+
+  <footer class="game-footer"><span>LABYRINTH OF ALEXANDRIA</span><span>SERVER-AUTHORITATIVE · EVENT-FED HUD</span></footer>
+</main>
