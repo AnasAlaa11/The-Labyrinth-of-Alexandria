@@ -1,0 +1,20 @@
+:root {
+  color-scheme: dark;
+  font-family: 'Manrope', sans-serif;
+  background: #101923;
+  color: #e9ece2;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* { box-sizing: border-box; }
+html, body { min-width: 320px; min-height: 100%; margin: 0; }
+body { min-height: 100vh; }
+button, input, select { font: inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid #d0b27d;
+  outline-offset: 3px;
+}
+::selection { background: rgba(192, 159, 103, .32); color: #fff; }
