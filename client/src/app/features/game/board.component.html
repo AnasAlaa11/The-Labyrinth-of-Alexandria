@@ -11,7 +11,7 @@
   <div class="board-viewport">
     <div class="maze-board" [style.--maze-columns]="state.maze.width">
       <div class="maze-row" *ngFor="let row of state.maze.tiles; let y = index"
-        [style.gridTemplateColumns]="'repeat(' + state.maze.width + ', minmax(0, 1fr))">
+        [style.gridTemplateColumns]="'repeat(' + state.maze.width + ', minmax(0, 1fr))'">
         <div *ngFor="let tile of row; let x = index"
           class="maze-cell"
           [class.cell--wall]="tile === 'WALL'"
