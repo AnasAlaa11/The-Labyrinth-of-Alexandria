@@ -54,7 +54,7 @@
         <input id="player-name" type="text" formControlName="playerName" maxlength="36"
           autocomplete="nickname" placeholder="Enter your name">
         <p class="field-error" *ngIf="form.controls.playerName.touched && form.controls.playerName.invalid">
-          Enter a name (up to 36 characters).
+          {{ form.controls.playerName.hasError('whitespace') ? 'Name cannot contain only spaces.' : 'Enter a name (up to 36 characters).' }}
         </p>
 
         <div class="field-grid">

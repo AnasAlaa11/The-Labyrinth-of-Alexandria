@@ -53,6 +53,16 @@ describe('SetupComponent', () => {
     expect(fixture.componentInstance.levels[0].enemyCount).toBe(2);
   });
 
+  it('rejects a player name containing only whitespace', () => {
+    const component = fixture.componentInstance;
+    component.form.setValue({ playerName: '   ', mazeId: 'maze-1', level: 'easy', seed: '' });
+
+    component.startGame();
+
+    expect(component.form.controls.playerName.hasError('whitespace')).toBe(true);
+    expect(api.startGame).not.toHaveBeenCalled();
+  });
+
   it('starts a game with `level` and stores the returned state', () => {
     const component = fixture.componentInstance;
     component.form.setValue({ playerName: ' Anas ', mazeId: 'maze-1', level: 'easy', seed: '123' });

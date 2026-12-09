@@ -1,13 +1,20 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { GameApiService } from '../../core/services/game-api.service';
 import { GameStateService } from '../../core/services/game-state.service';
 import { describeApiError } from '../../core/services/api-error.util';
 import { LevelSummary, MazeSummary, StartGameRequest } from '../../core/models/game-state.model';
+
+/** Rejects a value that contains only whitespace without changing the submitted name. */
+function nonWhitespace(control: AbstractControl): ValidationErrors | null {
+  return typeof control.value === 'string' && control.value.trim().length > 0
+    ? null
+    : { whitespace: true };
+}
 
 @Component({
   selector: 'app-setup',
@@ -23,7 +30,7 @@ export class SetupComponent implements OnInit {
   private readonly router = inject(Router);
 
   readonly form = this.formBuilder.nonNullable.group({
-    playerName: ['', [Validators.required, Validators.maxLength(36)]],
+    playerName: ['', [Validators.required, nonWhitespace, Validators.maxLength(36)]],
     mazeId: ['', Validators.required],
     level: ['', Validators.required],
     seed: ['']
