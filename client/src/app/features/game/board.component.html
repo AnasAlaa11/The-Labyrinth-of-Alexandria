@@ -1,0 +1,62 @@
+<section class="board-panel" aria-label="Maze board">
+  <div class="board-heading">
+    <div>
+      <span class="section-kicker">TACTICAL MAP</span>
+      <h2>{{ state.maze.name }}</h2>
+      <p>{{ state.maze.width }} columns <span>×</span> {{ state.maze.height }} rows</p>
+    </div>
+    <span class="map-stamp">MAP / {{ state.maze.id }}</span>
+  </div>
+
+  <div class="board-viewport">
+    <div class="maze-board" [style.--maze-columns]="state.maze.width">
+      <div class="maze-row" *ngFor="let row of state.maze.tiles; let y = index"
+        [style.gridTemplateColumns]="'repeat(' + state.maze.width + ', minmax(0, 1fr))">
+        <div *ngFor="let tile of row; let x = index"
+          class="maze-cell"
+          [class.cell--wall]="tile === 'WALL'"
+          [class.cell--floor]="tile === 'FLOOR'"
+          [class.cell--entrance]="tile === 'ENTRANCE'"
+          [class.cell--exit]="tile === 'EXIT'"
+          [class.cell--well]="tile === 'WELL'"
+          [class.cell--loophole]="tile === 'LOOPHOLE'"
+          [class.cell--occupied]="isHero(x, y) || isEnemy(x, y) || isGem(x, y)"
+          [attr.aria-label]="cellDescription(tile, x, y)"
+          [attr.title]="cellDescription(tile, x, y)">
+          <span class="terrain-mark" *ngIf="tileSymbol(tile)">{{ tileSymbol(tile) }}</span>
+          <span class="gem-marker" *ngIf="isGem(x, y)" aria-hidden="true">◆</span>
+          <span class="enemy-marker" *ngIf="isEnemy(x, y)" aria-hidden="true">E</span>
+          <span class="hero-marker" *ngIf="isHero(x, y)" aria-hidden="true">✦</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="board-legend" aria-label="Map legend">
+    <span><i class="legend-swatch swatch-wall"></i>Wall</span>
+    <span><i class="legend-swatch swatch-floor"></i>Floor</span>
+    <span><i class="legend-swatch swatch-entrance"></i>Entrance</span>
+    <span><i class="legend-swatch swatch-exit"></i>Exit</span>
+    <span><i class="legend-swatch swatch-well"></i>Well</span>
+    <span><i class="legend-swatch swatch-loop"></i>Loophole</span>
+    <span><i class="legend-entity entity-hero"></i>You</span>
+    <span><i class="legend-entity entity-enemy"></i>Enemy</span>
+    <span><i class="legend-entity entity-gem"></i>Gem</span>
+  </div>
+
+  <div class="board-controls">
+    <div class="controls-copy">
+      <span class="section-kicker">MOVEMENT</span>
+      <strong>{{ moving ? 'Awaiting server response…' : disabled ? 'Movement unavailable' : 'Choose your next step' }}</strong>
+      <small>Arrow keys or W A S D</small>
+    </div>
+    <div class="direction-pad" aria-label="Movement controls">
+      <span></span>
+      <button type="button" aria-label="Move up" [disabled]="disabled || moving" (click)="requestMove('UP')">↑</button>
+      <span></span>
+      <button type="button" aria-label="Move left" [disabled]="disabled || moving" (click)="requestMove('LEFT')">←</button>
+      <button type="button" aria-label="Move down" [disabled]="disabled || moving" (click)="requestMove('DOWN')">↓</button>
+      <button type="button" aria-label="Move right" [disabled]="disabled || moving" (click)="requestMove('RIGHT')">→</button>
+    </div>
+  </div>
+</section>
