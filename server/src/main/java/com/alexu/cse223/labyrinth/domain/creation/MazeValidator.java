@@ -8,6 +8,7 @@ import com.alexu.cse223.labyrinth.domain.model.Position;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -31,9 +32,20 @@ public final class MazeValidator {
      *                              or some exit cannot be reached from the entrance
      */
     public void validate(MazeDefinition def) {
+        if (def == null) {
+            throw new InvalidMazeException("maze definition is missing");
+        }
         CellType[][] cells = def.cells();
         if (cells == null || cells.length == 0 || cells[0] == null) {
             throw new InvalidMazeException("maze has no cells");
+        }
+        Map<Position, Position> loopholePairs = def.loopholePairs();
+        if (loopholePairs != null) {
+            for (Map.Entry<Position, Position> pair : loopholePairs.entrySet()) {
+                if (pair.getKey() == null || pair.getValue() == null) {
+                    throw new InvalidMazeException("a loophole pair is missing one of its endpoints");
+                }
+            }
         }
         int h = cells.length;
         int w = cells[0].length;

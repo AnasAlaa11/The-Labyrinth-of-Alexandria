@@ -1,0 +1,16 @@
+:host { display: block; }
+.hud-panel { padding: 20px 23px 18px; border: 1px solid rgba(156,171,156,.18); border-radius: 7px; background: linear-gradient(135deg, rgba(30,45,50,.95), rgba(23,36,43,.95)); box-shadow: 0 14px 38px rgba(0,0,0,.12); }
+.hud-topline { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding-bottom: 15px; border-bottom: 1px solid rgba(156,171,156,.14); }
+.hud-kicker, .hud-section-label { color: #7f9189; font: 8px 'DM Mono', monospace; letter-spacing: .15em; }
+.status-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid rgba(145,169,143,.25); border-radius: 20px; color: #a9c0a4; font: 8px 'DM Mono', monospace; letter-spacing: .1em; }
+.status-indicator { width: 5px; height: 5px; border-radius: 50%; background: #93b28d; box-shadow: 0 0 9px rgba(147,178,141,.55); }
+.status-pill--won { color: #a4d2af; border-color: rgba(126,190,143,.35); }
+.status-pill--lost { color: #e3a194; border-color: rgba(215,127,112,.35); }
+.status-pill--lost .status-indicator { background: #d9877a; }
+.hud-main { display: grid; grid-template-columns: minmax(130px, .8fr) minmax(190px, 1.1fr) minmax(150px, .9fr); gap: 24px; align-items: center; padding: 17px 0 19px; border-bottom: 1px solid rgba(156,171,156,.14); }
+.lives-block, .compass-block, .event-block { min-width: 0; display: grid; gap: 11px; }
+.event-block { padding-left: 22px; border-left: 1px solid rgba(156,171,156,.14); }
+.event-block strong { overflow: hidden; color: #d9ded4; font: 600 12px 'Space Grotesk', sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.event-block small { color: #778a82; font: 8px 'DM Mono', monospace; letter-spacing: .08em; }
+@media (max-width: 720px) { .hud-main { grid-template-columns: 1fr 1fr; gap: 20px; } .event-block { grid-column: 1 / -1; padding: 13px 0 0; border-left: 0; border-top: 1px solid rgba(156,171,156,.14); } }
+@media (max-width: 420px) { .hud-panel { padding: 17px 15px 15px; } .hud-topline { align-items: flex-start; flex-direction: column; } .hud-main { grid-template-columns: 1fr; } .event-block { grid-column: auto; } }

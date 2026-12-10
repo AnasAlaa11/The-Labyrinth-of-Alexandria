@@ -1,5 +1,7 @@
 package com.alexu.cse223.labyrinth.infrastructure;
 
+import com.alexu.cse223.labyrinth.config.RandomnessConfiguration;
+
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;

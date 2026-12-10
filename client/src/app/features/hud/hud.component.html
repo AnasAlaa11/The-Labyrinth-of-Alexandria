@@ -1,0 +1,28 @@
+<section class="hud-panel" aria-label="Expedition HUD">
+  <div class="hud-topline">
+    <span class="hud-kicker">LIVE EXPEDITION DATA</span>
+    <span class="status-pill" [class.status-pill--won]="state.status === 'WON'"
+      [class.status-pill--lost]="state.status === 'LOST'">
+      <span class="status-indicator"></span>{{ statusLabel }}
+    </span>
+  </div>
+
+  <div class="hud-main">
+    <div class="lives-block">
+      <span class="hud-section-label">SURVIVAL</span>
+      <app-lives [lives]="state.hero.lives" />
+    </div>
+    <div class="compass-block">
+      <span class="hud-section-label">EXIT BEARING</span>
+      <app-compass [bearing]="hud?.bearing ?? null" />
+    </div>
+    <div class="event-block">
+      <span class="hud-section-label">LATEST SERVER EVENT</span>
+      <strong>{{ latestEventLabel }}</strong>
+      <small *ngIf="events.length">TURN {{ events[events.length - 1].turn }}</small>
+      <small *ngIf="!events.length">No turn events received yet</small>
+    </div>
+  </div>
+
+  <app-game-info [state]="state" [levelId]="hud?.levelId ?? null" />
+</section>

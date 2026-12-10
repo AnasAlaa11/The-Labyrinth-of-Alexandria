@@ -1,15 +1,16 @@
-package com.alexu.cse223.labyrinth.infrastructure;
+package com.alexu.cse223.labyrinth.config;
 
 import com.alexu.cse223.labyrinth.domain.creation.GameSessionBuilder;
 import com.alexu.cse223.labyrinth.domain.model.GameConfig;
 import com.alexu.cse223.labyrinth.domain.port.RandomSourceFactory;
 import com.alexu.cse223.labyrinth.domain.port.SeedProvider;
+import com.alexu.cse223.labyrinth.infrastructure.ClockSeedProvider;
+import com.alexu.cse223.labyrinth.infrastructure.SeededRandomSourceFactory;
+import java.time.Clock;
+import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-
-import java.time.Clock;
-import java.util.function.Supplier;
 
 /** Spring composition-root wiring for the game's clock and deterministic randomness adapters. */
 @Configuration(proxyBeanMethods = false)

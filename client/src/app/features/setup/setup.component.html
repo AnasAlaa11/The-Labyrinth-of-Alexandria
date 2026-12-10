@@ -1,0 +1,107 @@
+<main class="setup-page">
+  <div class="ambient ambient--one" aria-hidden="true"></div>
+  <div class="ambient ambient--two" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Labyrinth of Alexandria home">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+      <span class="brand-copy"><strong>THE ALEXANDRIA</strong><small>LABYRINTH EXPEDITION</small></span>
+    </a>
+    <span class="topbar-note"><span class="status-dot"></span> FIELD SYSTEM ONLINE</span>
+  </header>
+
+  <section class="hero-layout">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="eyebrow-line"></span> EXPEDITION BRIEFING · 01</p>
+      <h1>Find the way<br><em>out.</em></h1>
+      <p class="hero-description">
+        Descend into the old city. Read the maze, watch your compass, and keep enough lives
+        to make it back to daylight.
+      </p>
+
+      <div class="briefing-points" aria-label="Expedition essentials">
+        <div class="briefing-point">
+          <span class="point-index">01</span>
+          <div><strong>Choose your route</strong><small>Select a mapped maze from the server catalogue.</small></div>
+        </div>
+        <div class="briefing-point">
+          <span class="point-index">02</span>
+          <div><strong>Set the challenge</strong><small>Enemy behaviour is controlled by your chosen level.</small></div>
+        </div>
+        <div class="briefing-point">
+          <span class="point-index">03</span>
+          <div><strong>Trust your instruments</strong><small>Your position, lives and compass follow the game server.</small></div>
+        </div>
+      </div>
+
+      <div class="coordinate-stamp" aria-hidden="true">
+        <span>31°12' N</span><i></i><span>29°55' E</span>
+      </div>
+    </div>
+
+    <section class="setup-card" aria-labelledby="setup-title">
+      <div class="card-heading">
+        <div>
+          <p class="eyebrow">NEW SESSION</p>
+          <h2 id="setup-title">Prepare your expedition</h2>
+        </div>
+        <span class="card-seal" aria-hidden="true">A</span>
+      </div>
+      <p class="card-intro">Your expedition begins with a name, a maze and a level.</p>
+
+      <form [formGroup]="form" (ngSubmit)="startGame()" novalidate>
+        <label class="field-label" for="player-name">Explorer name</label>
+        <input id="player-name" type="text" formControlName="playerName" maxlength="36"
+          autocomplete="nickname" placeholder="Enter your name">
+        <p class="field-error" *ngIf="form.controls.playerName.touched && form.controls.playerName.invalid">
+          {{ form.controls.playerName.hasError('whitespace') ? 'Name cannot contain only spaces.' : 'Enter a name (up to 36 characters).' }}
+        </p>
+
+        <div class="field-grid">
+          <div class="field-block">
+            <label class="field-label" for="maze-select">Maze</label>
+            <select id="maze-select" formControlName="mazeId">
+              <option value="" disabled>Select a maze</option>
+              <option *ngFor="let maze of mazes" [value]="maze.id">
+                {{ maze.name }} · {{ maze.width }}×{{ maze.height }}
+              </option>
+            </select>
+            <p class="field-hint" *ngIf="loadingMazes">Loading maze catalogue…</p>
+            <p class="field-hint field-error" *ngIf="mazeError">{{ mazeError }}</p>
+            <p class="field-hint" *ngIf="!loadingMazes && !mazeError && mazes.length === 0">No mazes are available.</p>
+          </div>
+          <div class="field-block">
+            <label class="field-label" for="level-select">Difficulty</label>
+            <select id="level-select" formControlName="level">
+              <option value="" disabled>Select a level</option>
+              <option *ngFor="let level of levels" [value]="level.id">
+                {{ level.name }} · {{ level.enemyCount }} guardians
+              </option>
+            </select>
+            <p class="field-hint" *ngIf="loadingLevels">Loading level catalogue…</p>
+            <p class="field-hint field-error" *ngIf="levelError">{{ levelError }}</p>
+            <p class="field-hint" *ngIf="!loadingLevels && !levelError && levels.length === 0">No levels are available.</p>
+          </div>
+        </div>
+
+        <label class="field-label" for="seed-input">Random seed <span class="optional-tag">OPTIONAL</span></label>
+        <input id="seed-input" type="number" step="1" formControlName="seed" placeholder="Leave blank for server default">
+        <p class="field-error" *ngIf="seedError">{{ seedError }}</p>
+
+        <button class="start-button" type="submit" [disabled]="!canStart">
+          <span>{{ starting ? 'OPENING THE GATE…' : 'BEGIN EXPEDITION' }}</span>
+          <span class="button-arrow" aria-hidden="true">→</span>
+        </button>
+
+        <p class="form-error" role="alert" *ngIf="startError">{{ startError }}</p>
+      </form>
+
+      <button class="retry-button" type="button" *ngIf="mazeError || levelError" (click)="retryCatalogues()">
+        Retry catalogue connection
+      </button>
+      <div class="card-footer"><span>SERVER-AUTHORITATIVE GAMEPLAY</span><span>NO LOCAL SIMULATION</span></div>
+    </section>
+  </section>
+
+  <footer class="page-footer"><span>LABYRINTH OF ALEXANDRIA</span><span>THE ROUTE IS UNKNOWN. THE RULES ARE NOT.</span></footer>
+</main>

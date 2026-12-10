@@ -50,6 +50,18 @@ class LevelRegistryTest {
     }
 
     @Test
+    void registryRejectsUppercaseAndPaddedIdentifiers() {
+        assertThrows(IllegalStateException.class,
+                () -> new LevelRegistry(List.of(new InvalidIdentifierLevel("Nightmare"))));
+        assertThrows(IllegalStateException.class,
+                () -> new LevelRegistry(List.of(new InvalidIdentifierLevel(" "))));
+        assertThrows(IllegalStateException.class,
+                () -> new LevelRegistry(List.of(new InvalidIdentifierLevel(null))));
+        assertThrows(IllegalStateException.class,
+                () -> new LevelRegistry(List.of(new InvalidIdentifierLevel(" nightmare"))));
+    }
+
+    @Test
     void registryRejectsAThirdPartyDefinitionWithFewerThanTwoEnemies() {
         IllegalStateException error = assertThrows(IllegalStateException.class,
                 () -> new LevelRegistry(List.of(new InvalidEnemyCountLevel())));
@@ -104,6 +116,35 @@ class LevelRegistryTest {
         @Override
         public int enemyCount() {
             return 1;
+        }
+
+        @Override
+        public com.alexu.cse223.labyrinth.domain.model.EnemyMovementStrategy createStrategy() {
+            return context -> context.self();
+        }
+    }
+
+    private static final class InvalidIdentifierLevel implements LevelDefinition {
+
+        private final String id;
+
+        private InvalidIdentifierLevel(String id) {
+            this.id = id;
+        }
+
+        @Override
+        public String id() {
+            return id;
+        }
+
+        @Override
+        public String displayName() {
+            return "Invalid identifier";
+        }
+
+        @Override
+        public int enemyCount() {
+            return 2;
         }
 
         @Override

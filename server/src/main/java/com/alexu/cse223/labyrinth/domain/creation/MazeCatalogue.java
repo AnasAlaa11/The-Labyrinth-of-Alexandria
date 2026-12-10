@@ -57,6 +57,9 @@ public final class MazeCatalogue {
     private Maze loadOne(MazeSource source) {
         try {
             MazeDefinition def = source.load();
+            if (def == null) {
+                throw new MazeLoadException("the maze source returned no definition");
+            }
             if (def.id() == null || def.id().isBlank()) {
                 throw new MazeLoadException("the maze has no id");
             }

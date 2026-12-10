@@ -1,10 +1,12 @@
 package com.alexu.cse223.labyrinth.api;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +34,7 @@ class GameHudApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.gameId").value(id))
                 .andExpect(jsonPath("$.playerName").value("Ada"))
+                .andExpect(jsonPath("$.levelId").value("easy"))
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
                 .andExpect(jsonPath("$.lives").value(3))
                 .andExpect(jsonPath("$.position.x").isNumber())
@@ -54,20 +57,33 @@ class GameHudApiTest {
     }
 
     @Test
-    void updatesHudPositionAndTurnFromPublishedMoveEvents() throws Exception {
+    void updatesHudFromMoveEventsAndAgreesWithTheAuthoritativeMoveState() throws Exception {
         String id = createGameAndReadId();
-        mockMvc.perform(post("/api/games/{id}/moves", id)
+        MvcResult moveResult = mockMvc.perform(post("/api/games/{id}/moves", id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"direction":"RIGHT"}
                                 """))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(get("/api/games/{id}/hud", id))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.position.x").value(2))
-                .andExpect(jsonPath("$.position.y").value(1))
-                .andExpect(jsonPath("$.turns").value(1));
+                .andExpect(jsonPath("$.state.gameId").value(id))
+                .andExpect(jsonPath("$.state.turn").value(1))
+                .andExpect(jsonPath("$.events", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.events[0].type").value("HeroMoved"))
+                .andReturn();
+
+        JsonNode moveResponse = objectMapper.readTree(moveResult.getResponse().getContentAsString());
+        JsonNode state = moveResponse.get("state");
+        MvcResult hudResult = mockMvc.perform(get("/api/games/{id}/hud", id))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode hud = objectMapper.readTree(hudResult.getResponse().getContentAsString());
+
+        assertEquals(state.get("levelId").asText(), hud.get("levelId").asText());
+        assertEquals(state.get("turn").asInt(), hud.get("turns").asInt());
+        assertEquals(state.get("hero").get("x").asInt(), hud.get("position").get("x").asInt());
+        assertEquals(state.get("hero").get("y").asInt(), hud.get("position").get("y").asInt());
+        assertEquals(state.get("hero").get("lives").asInt(), hud.get("lives").asInt());
+        assertEquals(state.get("hero").get("gemsCollected").asInt(), hud.get("gems").asInt());
     }
 
     private String createGameAndReadId() throws Exception {

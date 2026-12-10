@@ -15,6 +15,7 @@ import com.alexu.cse223.labyrinth.domain.events.LifeLost;
 import com.alexu.cse223.labyrinth.domain.events.TeleportedThroughLoophole;
 import com.alexu.cse223.labyrinth.domain.model.Direction;
 import com.alexu.cse223.labyrinth.domain.model.Enemy;
+import com.alexu.cse223.labyrinth.domain.model.GameConfig;
 import com.alexu.cse223.labyrinth.domain.model.GameFinishedException;
 import com.alexu.cse223.labyrinth.domain.model.GameStatus;
 import com.alexu.cse223.labyrinth.domain.model.Gem;
@@ -53,25 +54,69 @@ class GameEngineTest {
     }
 
     @Test
-    void moveIntoWallIsRejectedWithoutAnyChange() {
-        ScriptedRandom random = new ScriptedRandom();
-        FixedStrategy strategy = new FixedStrategy();
+    void moveIntoWallIsRejectedWithoutChangingTheWholeSessionOrConsumingRandomness() {
+        ScriptedRandom random = new ScriptedRandom().doubles(0.0).ints(0);
+        FixedStrategy strategy = new FixedStrategy(new Position(4, 1));
+        Enemy enemy = new Enemy(1, new Position(3, 1), strategy);
         Fixture f = new Fixture(TestMazes.of(CORRIDOR), random,
-                List.of(new Enemy(1, new Position(3, 1), strategy)));
+                List.of(enemy), new ProbabilisticGemSpawner(),
+                new GameConfig(1.0, 3));
+        f.session.addGem(new Gem(new Position(2, 1)));
+
+        Position heroBefore = f.session.hero().position();
+        int livesBefore = f.session.hero().lives();
+        int gemsCollectedBefore = f.session.hero().gemsCollected();
+        GameStatus statusBefore = f.session.status();
+        int turnBefore = f.session.turn();
+        Position enemyBefore = enemy.position();
+        List<Gem> gemsBefore = f.session.gems();
+
         assertThrows(IllegalMoveException.class, () -> f.engine.play(f.session, Direction.UP));
-        assertEquals(new Position(1, 1), f.session.hero().position());
-        assertEquals(0, f.session.turn());
+
+        assertEquals(heroBefore, f.session.hero().position());
+        assertEquals(livesBefore, f.session.hero().lives());
+        assertEquals(gemsCollectedBefore, f.session.hero().gemsCollected());
+        assertEquals(statusBefore, f.session.status());
+        assertEquals(turnBefore, f.session.turn());
+        assertEquals(enemyBefore, enemy.position());
+        assertEquals(gemsBefore, f.session.gems());
         assertEquals(0, random.draws);
         assertEquals(0, strategy.calls);
         assertTrue(f.observer.events.isEmpty());
     }
 
     @Test
-    void moveOffTheGridIsRejected() {
-        Fixture f = new Fixture(TestMazes.of("S.E", "...", "..."), new ScriptedRandom(), List.of());
+    void moveOffTheGridIsRejectedWithoutChangingTheWholeSessionOrConsumingRandomness() {
+        ScriptedRandom random = new ScriptedRandom().doubles(0.0).ints(0);
+        FixedStrategy strategy = new FixedStrategy(new Position(2, 1));
+        Enemy enemy = new Enemy(1, new Position(1, 1), strategy);
+        Fixture f = new Fixture(TestMazes.of("S.E", "...", "..."), random,
+                List.of(enemy), new ProbabilisticGemSpawner(),
+                new GameConfig(1.0, 3));
+        Gem gem = new Gem(new Position(2, 1));
+        f.session.addGem(gem);
+
+        Position heroBefore = f.session.hero().position();
+        int livesBefore = f.session.hero().lives();
+        int gemsCollectedBefore = f.session.hero().gemsCollected();
+        GameStatus statusBefore = f.session.status();
+        int turnBefore = f.session.turn();
+        Position enemyBefore = enemy.position();
+        List<Gem> gemsBefore = f.session.gems();
+
         assertThrows(IllegalMoveException.class, () -> f.engine.play(f.session, Direction.LEFT));
         assertThrows(IllegalMoveException.class, () -> f.engine.play(f.session, Direction.UP));
-        assertEquals(0, f.session.turn());
+
+        assertEquals(heroBefore, f.session.hero().position());
+        assertEquals(livesBefore, f.session.hero().lives());
+        assertEquals(gemsCollectedBefore, f.session.hero().gemsCollected());
+        assertEquals(statusBefore, f.session.status());
+        assertEquals(turnBefore, f.session.turn());
+        assertEquals(enemyBefore, enemy.position());
+        assertEquals(gemsBefore, f.session.gems());
+        assertEquals(0, random.draws);
+        assertEquals(0, strategy.calls);
+        assertTrue(f.observer.events.isEmpty());
     }
 
     // ---------- life loss
@@ -117,7 +162,7 @@ class GameEngineTest {
         ScriptedRandom random = new ScriptedRandom().doubles(0.0);
         Enemy enemy = new Enemy(1, new Position(3, 2), strategy);
         Fixture f = new Fixture(TestMazes.of("######", "#SW.E#", "#....#", "######"), random, List.of(enemy),
-                new ProbabilisticGemSpawner(new com.alexu.cse223.labyrinth.domain.model.GameConfig(1.0, 3)));
+                new ProbabilisticGemSpawner(new GameConfig(1.0, 3)));
         f.session.hero().loseLife();
         f.session.hero().loseLife();
         TurnResult r = f.engine.play(f.session, Direction.RIGHT);
@@ -243,7 +288,7 @@ class GameEngineTest {
         ScriptedRandom random = new ScriptedRandom().doubles(0.0);
         Fixture f = new Fixture(TestMazes.of("########", "#S.E...#", "#......#", "########"), random,
                 List.of(new Enemy(1, new Position(5, 2), strategy)),
-                new ProbabilisticGemSpawner(), new com.alexu.cse223.labyrinth.domain.model.GameConfig(1.0, 3));
+                new ProbabilisticGemSpawner(), new GameConfig(1.0, 3));
         f.engine.play(f.session, Direction.RIGHT);
         int callsBefore = strategy.calls;
         int drawsBefore = random.draws;
@@ -354,7 +399,7 @@ class GameEngineTest {
     void eventsOfOneTurnAreInOccurrenceOrderGemPickUpBeforeSpawn() {
         ScriptedRandom random = new ScriptedRandom().doubles(0.0).ints(0);
         Fixture f = new Fixture(TestMazes.of(CORRIDOR), random, List.of(),
-                new ProbabilisticGemSpawner(new com.alexu.cse223.labyrinth.domain.model.GameConfig(1.0, 3)));
+                new ProbabilisticGemSpawner(new GameConfig(1.0, 3)));
         f.session.addGem(new Gem(new Position(2, 1)));
         TurnResult r = f.engine.play(f.session, Direction.RIGHT);
         assertEquals(List.of("HeroMoved", "GemCollected", "GemSpawned"),
@@ -386,7 +431,7 @@ class GameEngineTest {
         ScriptedRandom random = new ScriptedRandom().doubles(0.0);
         Enemy enemy = new Enemy(1, new Position(3, 1), new FixedStrategy(new Position(2, 1)));
         Fixture f = new Fixture(TestMazes.of(CORRIDOR), random, List.of(enemy),
-                new ProbabilisticGemSpawner(new com.alexu.cse223.labyrinth.domain.model.GameConfig(1.0, 3)));
+                new ProbabilisticGemSpawner(new GameConfig(1.0, 3)));
         f.session.hero().loseLife();
         f.session.hero().loseLife();
         TurnResult r = f.engine.play(f.session, Direction.RIGHT);

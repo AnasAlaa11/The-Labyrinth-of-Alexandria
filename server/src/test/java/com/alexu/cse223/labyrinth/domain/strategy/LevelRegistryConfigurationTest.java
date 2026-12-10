@@ -1,5 +1,8 @@
 package com.alexu.cse223.labyrinth.domain.strategy;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,22 +13,32 @@ import com.alexu.cse223.labyrinth.support.ScriptedRandom;
 import com.alexu.cse223.labyrinth.support.TestMazes;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Bean;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.web.servlet.MockMvc;
 
-/** Verifies real Spring component discovery and constructor-injected level configuration. */
+/** Verifies property-driven level wiring and open registration through an ordinary provider bean. */
 @SpringBootTest(properties = {
         "labyrinth.level.easy.enemy-count=5",
         "labyrinth.level.medium.enemy-count=6",
         "labyrinth.level.hard.enemy-count=7",
         "labyrinth.strategy.medium.sensing-radius=1"
 })
-class LevelRegistryComponentScanTest {
+@AutoConfigureMockMvc
+@Import(LevelRegistryConfigurationTest.FourthLevelRegistration.class)
+class LevelRegistryConfigurationTest {
 
     @Autowired
     private LevelRegistry registry;
 
+    @Autowired
+    private MockMvc mockMvc;
+
     @Test
-    void componentScanFindsTheThreeProductionLevelsAndTheTestOnlyFourthLevel() {
+    void configurationRegistersProductionLevelsAndAnAdditionalProvider() {
         assertEquals(4, registry.all().size());
         assertEquals(5, registry.find("easy").orElseThrow().enemyCount());
         assertEquals(6, registry.find("medium").orElseThrow().enemyCount());
@@ -34,7 +47,17 @@ class LevelRegistryComponentScanTest {
     }
 
     @Test
-    void mediumStrategyReceivesItsConfiguredRadiusThroughConstructorInjection() {
+    void additionalProviderAppearsInTheExistingLevelsEndpoint() throws Exception {
+        mockMvc.perform(get("/api/levels"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[3].id").value("nightmare"))
+                .andExpect(jsonPath("$[3].name").value("Nightmare (test fixture)"))
+                .andExpect(jsonPath("$[3].enemyCount").value(2));
+    }
+
+    @Test
+    void mediumStrategyReceivesItsConfiguredRadiusThroughCompositionWiring() {
         var strategy = registry.find("medium").orElseThrow().createStrategy();
         assertInstanceOf(GreedyChaseStrategy.class, strategy);
 
@@ -54,8 +77,18 @@ class LevelRegistryComponentScanTest {
                 java.util.Set.of(),
                 random);
 
-        // Distance is two: radius=1 means random-walk fallback (UP is first legal move).
+        // Distance is two: radius=1 means random-walk fallback (UP is the first legal move).
         assertEquals(new Position(3, 2), strategy.nextPosition(context));
         assertEquals(1, random.draws);
+    }
+
+    /** This provider is in test configuration, not component-scanned from the domain package. */
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FourthLevelRegistration {
+
+        @Bean
+        LevelDefinition nightmareLevel() {
+            return new FourthLevelFixture();
+        }
     }
 }

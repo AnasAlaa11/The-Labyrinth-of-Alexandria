@@ -69,6 +69,17 @@ public final class GameFacade {
                 .toList();
     }
 
+    /**
+     * Returns every level registered with the application, in the registry's stable order.
+     *
+     * @return immutable summaries containing each level's identifier, display name and configured enemy count
+     */
+    public List<LevelSummary> listLevels() {
+        return levelRegistry.all().stream()
+                .map(level -> new LevelSummary(level.id(), level.displayName(), level.enemyCount()))
+                .toList();
+    }
+
     public GameStateView startGame(String playerName, String mazeId, String levelId, Long seed) {
         requireText(playerName, "playerName");
         requireText(mazeId, "mazeId");
@@ -165,6 +176,14 @@ public final class GameFacade {
                 toView(maze));
     }
 
+    /**
+     * Returns the current event-fed HUD projection and the session's elapsed score snapshot.
+     *
+     * @param id identifier of the game whose HUD is requested
+     * @return immutable HUD view including the level identity established by {@code GameStarted}
+     * @throws ResourceNotFoundException if the game does not exist
+     * @throws IllegalStateException if the observer has no projection for the existing game
+     */
     public GameHudView getHud(String id) {
         GameSession session = findGame(id);
         Projection projection = hudProjector.find(id)
@@ -173,6 +192,7 @@ public final class GameFacade {
         return new GameHudView(
                 projection.gameId(),
                 projection.playerName(),
+                projection.levelId(),
                 projection.status(),
                 projection.lives(),
                 toView(projection.position()),

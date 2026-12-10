@@ -1,17 +1,20 @@
 package com.alexu.cse223.labyrinth.domain.strategy;
 
-import org.springframework.stereotype.Component;
-
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.TreeMap;
 
 /**
  * Resolves level creators registered through dependency injection.
  *
- * <p>Spring supplies every {@link LevelDefinition} component as a constructor list. The registry
- * snapshots that collection, rejects invalid or duplicate registrations during initialization,
+ * <p>The composition root supplies every {@link LevelDefinition} registration as a constructor list.
+ * The registry snapshots that collection, rejects invalid or duplicate registrations during initialization,
  * and keeps the public catalogue in deterministic identifier order.</p>
  */
-@Component
 public final class LevelRegistry {
 
     private final Map<String, LevelDefinition> levelsById;
