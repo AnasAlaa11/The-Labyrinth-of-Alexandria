@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormControl, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { GameApiService } from '../../core/services/game-api.service';
@@ -33,7 +33,7 @@ export class SetupComponent implements OnInit {
     playerName: ['', [Validators.required, nonWhitespace, Validators.maxLength(36)]],
     mazeId: ['', Validators.required],
     level: ['', Validators.required],
-    seed: ['']
+    seed: new FormControl<number | null>(null)
   });
 
   mazes: MazeSummary[] = [];
@@ -114,15 +114,14 @@ export class SetupComponent implements OnInit {
     }
 
     const { playerName, mazeId, level, seed } = this.form.getRawValue();
-    const cleanSeed = seed.trim();
     let parsedSeed: number | undefined;
 
-    if (cleanSeed) {
-      if (!/^-?\d+$/.test(cleanSeed) || !Number.isSafeInteger(Number(cleanSeed))) {
+    if (seed !== null) {
+      if (!Number.isSafeInteger(seed)) {
         this.seedError = 'Enter a whole-number seed within the safe integer range.';
         return;
       }
-      parsedSeed = Number(cleanSeed);
+      parsedSeed = seed;
     }
 
     const request: StartGameRequest = {
