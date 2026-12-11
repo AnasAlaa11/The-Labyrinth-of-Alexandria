@@ -34,7 +34,7 @@ public class GameController {
     @PostMapping
     public ResponseEntity<GameStateResponse> createGame(@RequestBody StartGameRequest request) {
         GameStateView game = gameFacade.startGame(
-                request.playerName(), request.mazeId(), request.level(), request.seed());
+                request.playerName(), request.mazeId(), request.resolvedLevel(), request.seed());
         URI location = URI.create("/api/games/" + game.id());
         return ResponseEntity.created(location).body(toResponse(game));
     }

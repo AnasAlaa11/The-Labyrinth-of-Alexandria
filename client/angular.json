@@ -50,13 +50,15 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          },
           "configurations": {
             "production": {
               "buildTarget": "labyrinth-client:build:production"
             },
             "development": {
-              "buildTarget": "labyrinth-client:build:development",
-              "proxyConfig": "proxy.conf.json"
+              "buildTarget": "labyrinth-client:build:development"
             }
           },
           "defaultConfiguration": "development"
@@ -71,5 +73,8 @@
         }
       }
     }
+  },
+  "cli": {
+    "analytics": false
   }
 }

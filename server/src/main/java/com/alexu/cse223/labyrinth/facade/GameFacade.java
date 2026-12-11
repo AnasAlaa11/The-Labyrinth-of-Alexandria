@@ -218,14 +218,20 @@ public final class GameFacade {
 
     private static Object toEventValue(Object value) {
         if (value instanceof Position position) {
-            return Map.of("x", position.x(), "y", position.y());
+            // LinkedHashMap, not Map.of: Map.of has a per-JVM random order, which would make the JSON
+            // key order ("x" before "y") change between runs.
+            Map<String, Object> point = new LinkedHashMap<>();
+            point.put("x", position.x());
+            point.put("y", position.y());
+            return point;
         }
         if (value instanceof Score score) {
-            return Map.of(
-                    "gemsCollected", score.gemsCollected(),
-                    "turns", score.turns(),
-                    "livesRemaining", score.livesRemaining(),
-                    "elapsedSeconds", score.elapsed().toSeconds());
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("gemsCollected", score.gemsCollected());
+            result.put("turns", score.turns());
+            result.put("livesRemaining", score.livesRemaining());
+            result.put("elapsedSeconds", score.elapsed().toSeconds());
+            return result;
         }
         if (value instanceof Enum<?> enumValue) {
             return enumValue.name();

@@ -9,6 +9,7 @@ import com.alexu.cse223.labyrinth.domain.events.GemCollected;
 import com.alexu.cse223.labyrinth.domain.events.HeroMoved;
 import com.alexu.cse223.labyrinth.domain.events.LifeLost;
 import com.alexu.cse223.labyrinth.domain.events.TeleportedThroughLoophole;
+import com.alexu.cse223.labyrinth.domain.model.CellType;
 import com.alexu.cse223.labyrinth.domain.model.Direction;
 import com.alexu.cse223.labyrinth.domain.model.GameStatus;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
@@ -114,7 +115,7 @@ public final class HudProjector implements GameObserver {
         while (!frontier.isEmpty()) {
             Position current = frontier.remove();
             for (Position neighbor : maze.neighbors(current)) {
-                if (visited.contains(neighbor) || !maze.typeAt(neighbor).isHeroWalkable()) {
+                if (visited.contains(neighbor) || !isSafeToWalk(maze.typeAt(neighbor))) {
                     continue;
                 }
                 Position destination = maze.partnerOf(neighbor).orElse(neighbor);
@@ -131,6 +132,11 @@ public final class HudProjector implements GameObserver {
             }
         }
         throw new IllegalStateException("no walkable route from " + from + " to an exit in maze '" + maze.id() + "'");
+    }
+
+    /** The compass must never point at a cell that costs a life: walls are blocked and so are wells. */
+    private static boolean isSafeToWalk(CellType type) {
+        return type.isHeroWalkable() && type != CellType.WELL;
     }
 
     private static Direction directionBetween(Position from, Position to) {
