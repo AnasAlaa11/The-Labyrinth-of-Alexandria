@@ -82,14 +82,15 @@ export class SetupComponent implements OnInit {
     this.levelError = '';
     this.api.listLevels().pipe(finalize(() => this.loadingLevels = false)).subscribe({
       next: levels => {
-        this.levels = levels;
+        // The server lists levels alphabetically (easy, hard, medium); show them from easiest to hardest.
+        this.levels = [...levels].sort((a, b) => a.enemyCount - b.enemyCount || a.id.localeCompare(b.id));
         if (levels.length === 1) {
           this.form.controls.level.setValue(levels[0].id);
         }
       },
       error: error => {
         this.levelError = error instanceof HttpErrorResponse && error.status === 404
-          ? 'The server does not expose the required GET /api/levels endpoint yet. This API addition is assigned to Engineer 3.'
+          ? 'The level catalogue (GET /api/levels) was not found. Check that the Spring Boot server is running on port 8080 and that the Angular dev server was started with npm start (it applies proxy.conf.json).'
           : describeApiError(error, 'The level catalogue could not be loaded.');
       }
     });
