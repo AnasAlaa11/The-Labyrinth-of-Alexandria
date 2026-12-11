@@ -55,7 +55,7 @@ describe('SetupComponent', () => {
 
   it('rejects a player name containing only whitespace', () => {
     const component = fixture.componentInstance;
-    component.form.setValue({ playerName: '   ', mazeId: 'maze-1', level: 'easy', seed: '' });
+    component.form.setValue({ playerName: '   ', mazeId: 'maze-1', level: 'easy', seed: null });
 
     component.startGame();
 
@@ -63,9 +63,15 @@ describe('SetupComponent', () => {
     expect(api.startGame).not.toHaveBeenCalled();
   });
 
-  it('starts a game with `level` and stores the returned state', () => {
+  it('starts a game with the numeric value from the seed input and stores the returned state', () => {
     const component = fixture.componentInstance;
-    component.form.setValue({ playerName: ' Anas ', mazeId: 'maze-1', level: 'easy', seed: '123' });
+    component.form.patchValue({ playerName: ' Anas ' });
+    const seedInput = fixture.nativeElement.querySelector('#seed-input') as HTMLInputElement;
+    seedInput.value = '123';
+    seedInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(component.form.controls.seed.value).toBe(123);
     component.startGame();
 
     expect(api.startGame).toHaveBeenCalledWith({
