@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LevelConfiguration.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.config</a> &gt; <span class="el_source">LevelConfiguration.java</span></div><h1>LevelConfiguration.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.config;
+
+import com.alexu.cse223.labyrinth.domain.strategy.EasyLevel;
+import com.alexu.cse223.labyrinth.domain.strategy.HardLevel;
+import com.alexu.cse223.labyrinth.domain.strategy.LevelDefinition;
+import com.alexu.cse223.labyrinth.domain.strategy.LevelRegistry;
+import com.alexu.cse223.labyrinth.domain.strategy.MediumLevel;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * Composition-root registration for the selectable level providers.
+ *
+ * &lt;p&gt;Domain level definitions remain plain Java objects. A new level can be added by supplying another
+ * {@link LevelDefinition} bean (for example from an application module's {@code @Configuration}); neither
+ * this registry nor any existing level or movement strategy has to be edited.&lt;/p&gt;
+ */
+@Configuration(proxyBeanMethods = false)
+<span class="fc" id="L21">public class LevelConfiguration {</span>
+
+    /**
+     * Registers Easy difficulty with its configured enemy count.
+     * @param enemyCount value from {@code labyrinth.level.easy.enemy-count}, defaulting to two
+     * @return Easy level definition using random-walk movement
+     */
+    @Bean
+    public EasyLevel easyLevel(
+            @Value(&quot;${labyrinth.level.easy.enemy-count:2}&quot;) int enemyCount) {
+<span class="fc" id="L31">        return new EasyLevel(enemyCount);</span>
+    }
+
+    /**
+     * Registers Medium difficulty with its enemy count and sensing radius.
+     * @param enemyCount value from {@code labyrinth.level.medium.enemy-count}, defaulting to three
+     * @param sensingRadius value from {@code labyrinth.strategy.medium.sensing-radius}, defaulting to five
+     * @return Medium level definition using radius-limited greedy movement
+     */
+    @Bean
+    public MediumLevel mediumLevel(
+            @Value(&quot;${labyrinth.level.medium.enemy-count:3}&quot;) int enemyCount,
+            @Value(&quot;${labyrinth.strategy.medium.sensing-radius:5}&quot;) int sensingRadius) {
+<span class="fc" id="L44">        return new MediumLevel(enemyCount, sensingRadius);</span>
+    }
+
+    /**
+     * Registers Hard difficulty with its configured enemy count.
+     * @param enemyCount value from {@code labyrinth.level.hard.enemy-count}, defaulting to four
+     * @return Hard level definition using shortest-path movement
+     */
+    @Bean
+    public HardLevel hardLevel(
+            @Value(&quot;${labyrinth.level.hard.enemy-count:4}&quot;) int enemyCount) {
+<span class="fc" id="L55">        return new HardLevel(enemyCount);</span>
+    }
+
+    /**
+     * Builds a registry from every level definition supplied by dependency injection.
+     * @param levelDefinitions all registered level beans
+     * @return registry that validates identifiers and exposes available levels
+     */
+    @Bean
+    public LevelRegistry levelRegistry(List&lt;LevelDefinition&gt; levelDefinitions) {
+<span class="fc" id="L65">        return new LevelRegistry(levelDefinitions);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

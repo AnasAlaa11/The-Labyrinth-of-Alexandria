@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LegacyMazeTextReader.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.infrastructure</a> &gt; <span class="el_source">LegacyMazeTextReader.java</span></div><h1>LegacyMazeTextReader.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.infrastructure;
+
+import com.alexu.cse223.labyrinth.domain.model.MazeLoadException;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.Reader;
+import java.io.StringReader;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Adaptee: reads the old NileFlix-era text maze format. It only understands the text layout and returns the
+ * raw {@link LegacyMaze}; turning that into domain types is the job of {@link LegacyTextMazeAdapter}.
+ *
+ * &lt;pre&gt;
+ * LABYRINTH 1          first line: format marker and version
+ * ID maze-02
+ * NAME The Old Cistern
+ * SIZE 12 11           width and height
+ * MAP                  then exactly height rows of width symbols
+ * ...rows...
+ * END
+ * LOOP 3 8 8 9         one line per loophole pair: column row column row (1-based!)
+ * ; a line starting with ';' is a comment
+ * &lt;/pre&gt;
+ *
+ * Legacy symbols: {@code *} wall, {@code .} floor, {@code I} entrance, {@code O} exit, {@code P} pit (well),
+ * {@code @} loophole.
+ */
+<span class="fc" id="L30">public final class LegacyMazeTextReader {</span>
+
+    /**
+     * The raw content of a legacy file, still in legacy vocabulary.
+     *
+     * @param id     the maze id
+     * @param name   the maze name
+     * @param width  declared width
+     * @param height declared height
+     * @param rows   the map rows, top row first
+     * @param loops  the loophole pairs with 1-based coordinates, as written in the file
+     */
+<span class="fc" id="L42">    public record LegacyMaze(String id, String name, int width, int height, List&lt;String&gt; rows, List&lt;Loop&gt; loops) {</span>
+    }
+
+    /**
+     * One LOOP line of a legacy file; coordinates are 1-based (the first column is 1).
+     *
+     * @param col1 column of the first loophole
+     * @param row1 row of the first loophole
+     * @param col2 column of the second loophole
+     * @param row2 row of the second loophole
+     */
+<span class="fc" id="L53">    public record Loop(int col1, int row1, int col2, int row2) {</span>
+    }
+
+    /**
+     * Reads a legacy maze from a character stream.
+     *
+     * @param reader the stream; it is read to its end but not closed
+     * @return the raw maze
+     * @throws MazeLoadException if the stream cannot be read or the text breaks the legacy format
+     */
+    public LegacyMaze read(Reader reader) {
+<span class="fc" id="L64">        List&lt;String&gt; lines = new ArrayList&lt;&gt;();</span>
+        try {
+<span class="fc" id="L66">            BufferedReader br = new BufferedReader(reader);</span>
+            String line;
+<span class="fc bfc" id="L68" title="All 2 branches covered.">            while ((line = br.readLine()) != null) {</span>
+<span class="fc" id="L69">                lines.add(line);</span>
+            }
+<span class="nc" id="L71">        } catch (IOException e) {</span>
+<span class="nc" id="L72">            throw new MazeLoadException(&quot;cannot read legacy maze text: &quot; + e.getMessage(), e);</span>
+<span class="fc" id="L73">        }</span>
+<span class="fc" id="L74">        return parse(lines);</span>
+    }
+
+    /**
+     * Reads a legacy maze from a string.
+     *
+     * @param text the whole file content
+     * @return the raw maze
+     * @throws MazeLoadException if the text breaks the legacy format
+     */
+    public LegacyMaze parse(String text) {
+<span class="fc" id="L85">        return read(new StringReader(text));</span>
+    }
+
+    private LegacyMaze parse(List&lt;String&gt; lines) {
+<span class="fc" id="L89">        String id = null;</span>
+<span class="fc" id="L90">        String name = null;</span>
+<span class="fc" id="L91">        int width = -1;</span>
+<span class="fc" id="L92">        int height = -1;</span>
+<span class="fc" id="L93">        List&lt;String&gt; rows = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L94">        List&lt;Loop&gt; loops = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L95">        boolean headerSeen = false;</span>
+<span class="fc" id="L96">        boolean mapSeen = false;</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        for (int i = 0; i &lt; lines.size(); i++) {</span>
+<span class="fc" id="L98">            String raw = lines.get(i);</span>
+<span class="fc" id="L99">            String line = raw.strip();</span>
+<span class="fc" id="L100">            int no = i + 1;</span>
+<span class="fc bfc" id="L101" title="All 4 branches covered.">            if (line.isEmpty() || line.startsWith(&quot;;&quot;)) {</span>
+<span class="fc" id="L102">                continue;</span>
+            }
+<span class="fc bfc" id="L104" title="All 2 branches covered.">            if (!headerSeen) {</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">                if (!line.equals(&quot;LABYRINTH 1&quot;)) {</span>
+<span class="fc" id="L106">                    throw fail(no, &quot;expected the header 'LABYRINTH 1'&quot;);</span>
+                }
+<span class="fc" id="L108">                headerSeen = true;</span>
+<span class="fc" id="L109">                continue;</span>
+            }
+<span class="fc" id="L111">            String[] part = line.split(&quot;\\s+&quot;, 2);</span>
+<span class="fc bfc" id="L112" title="All 6 branches covered.">            switch (part[0]) {</span>
+<span class="fc" id="L113">                case &quot;ID&quot; -&gt; id = argument(part, no);</span>
+<span class="fc" id="L114">                case &quot;NAME&quot; -&gt; name = argument(part, no);</span>
+                case &quot;SIZE&quot; -&gt; {
+<span class="fc" id="L116">                    String[] wh = argument(part, no).split(&quot;\\s+&quot;);</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">                    if (wh.length != 2) {</span>
+<span class="fc" id="L118">                        throw fail(no, &quot;SIZE needs two numbers: width height&quot;);</span>
+                    }
+<span class="fc" id="L120">                    width = number(wh[0], no);</span>
+<span class="fc" id="L121">                    height = number(wh[1], no);</span>
+<span class="fc" id="L122">                }</span>
+                case &quot;MAP&quot; -&gt; {
+<span class="pc bpc" id="L124" title="1 of 4 branches missed.">                    if (width &lt; 1 || height &lt; 1) {</span>
+<span class="fc" id="L125">                        throw fail(no, &quot;MAP comes before SIZE&quot;);</span>
+                    }
+<span class="fc" id="L127">                    i = readMap(lines, i + 1, width, height, rows);</span>
+<span class="fc" id="L128">                    mapSeen = true;</span>
+<span class="fc" id="L129">                }</span>
+                case &quot;LOOP&quot; -&gt; {
+<span class="fc" id="L131">                    String[] n = argument(part, no).split(&quot;\\s+&quot;);</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">                    if (n.length != 4) {</span>
+<span class="fc" id="L133">                        throw fail(no, &quot;LOOP needs four numbers: column row column row&quot;);</span>
+                    }
+<span class="fc" id="L135">                    loops.add(new Loop(number(n[0], no), number(n[1], no), number(n[2], no), number(n[3], no)));</span>
+<span class="fc" id="L136">                }</span>
+<span class="fc" id="L137">                default -&gt; throw fail(no, &quot;unknown directive '&quot; + part[0] + &quot;'&quot;);</span>
+            }
+        }
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        if (!headerSeen) {</span>
+<span class="fc" id="L141">            throw new MazeLoadException(&quot;legacy maze text is empty or has no 'LABYRINTH 1' header&quot;);</span>
+        }
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (id == null) {</span>
+<span class="fc" id="L144">            throw new MazeLoadException(&quot;legacy maze has no ID line&quot;);</span>
+        }
+<span class="fc bfc" id="L146" title="All 2 branches covered.">        if (!mapSeen) {</span>
+<span class="fc" id="L147">            throw new MazeLoadException(&quot;legacy maze has no MAP section&quot;);</span>
+        }
+<span class="fc bfc" id="L149" title="All 2 branches covered.">        return new LegacyMaze(id, name == null ? id : name, width, height, List.copyOf(rows), List.copyOf(loops));</span>
+    }
+
+    private int readMap(List&lt;String&gt; lines, int from, int width, int height, List&lt;String&gt; rows) {
+<span class="fc" id="L153">        int i = from;</span>
+<span class="fc bfc" id="L154" title="All 4 branches covered.">        while (i &lt; lines.size() &amp;&amp; !lines.get(i).strip().equals(&quot;END&quot;)) {</span>
+<span class="fc" id="L155">            String row = lines.get(i).strip();</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">            if (row.length() != width) {</span>
+<span class="fc" id="L157">                throw fail(i + 1, &quot;map row has &quot; + row.length() + &quot; symbols, SIZE says &quot; + width);</span>
+            }
+<span class="fc" id="L159">            rows.add(row);</span>
+<span class="fc" id="L160">            i++;</span>
+<span class="fc" id="L161">        }</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        if (i &gt;= lines.size()) {</span>
+<span class="fc" id="L163">            throw new MazeLoadException(&quot;legacy maze: MAP section is not closed by END&quot;);</span>
+        }
+<span class="fc bfc" id="L165" title="All 2 branches covered.">        if (rows.size() != height) {</span>
+<span class="fc" id="L166">            throw fail(i + 1, &quot;map has &quot; + rows.size() + &quot; rows, SIZE says &quot; + height);</span>
+        }
+<span class="fc" id="L168">        return i;</span>
+    }
+
+    private static String argument(String[] part, int no) {
+<span class="pc bpc" id="L172" title="1 of 4 branches missed.">        if (part.length &lt; 2 || part[1].isBlank()) {</span>
+<span class="fc" id="L173">            throw fail(no, part[0] + &quot; needs a value&quot;);</span>
+        }
+<span class="fc" id="L175">        return part[1].strip();</span>
+    }
+
+    private static int number(String s, int no) {
+        try {
+<span class="fc" id="L180">            return Integer.parseInt(s);</span>
+<span class="fc" id="L181">        } catch (NumberFormatException e) {</span>
+<span class="fc" id="L182">            throw fail(no, &quot;'&quot; + s + &quot;' is not a number&quot;);</span>
+        }
+    }
+
+    private static MazeLoadException fail(int line, String why) {
+<span class="fc" id="L187">        return new MazeLoadException(&quot;legacy maze, line &quot; + line + &quot;: &quot; + why);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

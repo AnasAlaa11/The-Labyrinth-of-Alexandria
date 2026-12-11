@@ -45,6 +45,30 @@ describe('HudComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('medium');
   });
 
+  it('uses event-projected HUD values when the projection is available', async () => {
+    await TestBed.configureTestingModule({ imports: [HudComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(HudComponent);
+    fixture.componentRef.setInput('state', state);
+    fixture.componentRef.setInput('hud', {
+      ...hud,
+      status: 'LOST',
+      lives: 1,
+      position: { x: 1, y: 2 },
+      turns: 9,
+      gems: 4
+    });
+    fixture.detectChanges();
+
+    const content = fixture.nativeElement.textContent as string;
+    expect(content).toContain('EXPEDITION ENDED');
+    expect(fixture.nativeElement.querySelector('.lives-display')?.getAttribute('aria-label'))
+      .toBe('Lives remaining: 1');
+    expect(content).toContain('(1, 2)');
+    expect(content).toContain('9');
+    expect(content).toContain('4');
+    expect(content).not.toContain('(4, 6)');
+  });
+
   it('shows a clear terminal result for a win', async () => {
     await TestBed.configureTestingModule({ imports: [HudComponent] }).compileComponents();
     const fixture = TestBed.createComponent(HudComponent);

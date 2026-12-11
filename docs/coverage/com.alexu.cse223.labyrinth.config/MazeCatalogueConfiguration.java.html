@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MazeCatalogueConfiguration.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.config</a> &gt; <span class="el_source">MazeCatalogueConfiguration.java</span></div><h1>MazeCatalogueConfiguration.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.config;
+
+import com.alexu.cse223.labyrinth.domain.creation.GameSessionBuilder;
+import com.alexu.cse223.labyrinth.domain.creation.MazeCatalogue;
+import com.alexu.cse223.labyrinth.domain.engine.GameEngine;
+import com.alexu.cse223.labyrinth.domain.events.EventPublisher;
+import com.alexu.cse223.labyrinth.domain.model.GameConfig;
+import com.alexu.cse223.labyrinth.domain.port.GameRepository;
+import com.alexu.cse223.labyrinth.domain.strategy.LevelRegistry;
+import com.alexu.cse223.labyrinth.facade.GameFacade;
+import com.alexu.cse223.labyrinth.infrastructure.GameRegistry;
+import com.alexu.cse223.labyrinth.observer.HudProjector;
+import java.time.Clock;
+import java.util.function.Supplier;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration(proxyBeanMethods = false)
+<span class="fc" id="L19">public class MazeCatalogueConfiguration {</span>
+
+    /**
+     * Exposes the explicit process-wide registry as a Spring bean.
+     * @return singleton holding live sessions and the loaded maze catalogue
+     */
+    @Bean
+    public GameRegistry gameRegistry() {
+<span class="fc" id="L27">        return GameRegistry.getInstance();</span>
+    }
+
+    /**
+     * Exposes the immutable catalogue owned by the process-wide registry.
+     * @param gameRegistry registry initialized with the shipped maze sources
+     * @return catalogue used by the facade and HUD projector
+     */
+    @Bean
+    public MazeCatalogue mazeCatalogue(GameRegistry gameRegistry) {
+<span class="fc" id="L37">        return gameRegistry.mazeCatalogue();</span>
+    }
+
+    /**
+     * Creates and subscribes the event-fed HUD projection observer.
+     * @param mazeCatalogue validated topology used for compass calculations
+     * @param eventPublisher subject that delivers domain events
+     * @return observer that maintains a projection for each live game
+     */
+    @Bean
+    public HudProjector hudProjector(
+            MazeCatalogue mazeCatalogue,
+            EventPublisher eventPublisher) {
+<span class="fc" id="L50">        HudProjector projector = new HudProjector(mazeId -&gt; mazeCatalogue.find(mazeId)</span>
+<span class="pc" id="L51">                .orElseThrow(() -&gt; new IllegalStateException(&quot;maze '&quot; + mazeId + &quot;' was not found&quot;)));</span>
+<span class="fc" id="L52">        eventPublisher.subscribe(projector);</span>
+<span class="fc" id="L53">        return projector;</span>
+    }
+
+    /**
+     * Wires the REST-facing facade to the domain, repository and event projection.
+     * @param mazeCatalogue loaded maze catalogue
+     * @param levelRegistry selectable difficulty definitions
+     * @param gameRepository live game storage
+     * @param sessionBuilderSupplier supplier of fresh one-use session builders
+     * @param gameConfig configured gem-spawn rules
+     * @param gameEngine turn engine
+     * @param clock time source for score snapshots
+     * @param eventPublisher publisher used for lifecycle events
+     * @param hudProjector observer-maintained HUD projection
+     * @return application facade used by REST controllers
+     */
+    @Bean
+    public GameFacade gameFacade(
+            MazeCatalogue mazeCatalogue,
+            LevelRegistry levelRegistry,
+            GameRepository gameRepository,
+            Supplier&lt;GameSessionBuilder&gt; sessionBuilderSupplier,
+            GameConfig gameConfig,
+            GameEngine gameEngine,
+            Clock clock,
+            EventPublisher eventPublisher,
+            HudProjector hudProjector) {
+<span class="fc" id="L80">        return new GameFacade(</span>
+                mazeCatalogue, levelRegistry, gameRepository, sessionBuilderSupplier,
+                gameConfig, gameEngine, clock, eventPublisher, hudProjector);
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

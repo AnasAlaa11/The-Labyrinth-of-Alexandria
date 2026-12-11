@@ -1,0 +1,131 @@
+@startuml component-diagram
+title Labyrinth of Alexandria - Component / Architecture Diagram (as implemented)
+skinparam shadowing false
+skinparam componentStyle uml2
+skinparam note {
+  BackgroundColor #FFF8DC
+  BorderColor #999999
+}
+
+node "Browser" {
+  package "Angular SPA (client/, standalone components, Angular 21)" as SPA {
+    component "AppComponent\n+ Router (routes: '' , 'game/:gameId', '**')" as Router
+    component "SetupComponent" as Setup
+    component "GameComponent\n(keyboard + HTTP orchestration)" as GameC
+    component "BoardComponent" as Board
+    component "HudComponent\n(LivesComponent, CompassComponent,\nGameInfoComponent)" as Hud
+    component "GameApiService\n(HttpClient)" as ApiSvc
+    component "GameStateService\n(BehaviorSubjects: state$, hud$, events$)" as StateSvc
+    component "api-error.util\n(describeApiError)" as ErrUtil
+  }
+}
+
+node "Angular dev server :4200" {
+  component "proxy.conf.json\n/api -> http://localhost:8080" as Proxy
+}
+
+node "JVM - Spring Boot 3.5 server (server/) :8080" {
+
+  package "api  (REST layer)" {
+    component "GameController\n/api/games" as GC
+    component "LevelController\n/api/levels" as LC
+    component "MazeController\n/api/mazes" as MC
+    component "ApiExceptionHandler\n(@RestControllerAdvice)" as AEH
+    component "api.dto\n(request/response records)" as DTO
+  }
+
+  package "facade  (application layer)" {
+    component "GameFacade\n+ *View / *Summary records\n+ facade exceptions" as Facade
+  }
+
+  package "domain" {
+    component "engine\nGameEngine, CellEffectRegistry,\nCollisionResolver, LifeLoss,\nProbabilisticGemSpawner" as Engine
+    component "model\nGameSession, Hero, Enemy, Gem,\nMaze, Position, Direction..." as Model
+    component "strategy\nLevelDefinition / Easy / Medium / Hard,\nLevelRegistry, enemy strategies,\nPathFinder" as Strategy
+    component "creation\nGameSessionBuilder,\nMazeCatalogue, MazeValidator" as Creation
+    component "events\nDomainEvent records,\nEventPublisher, SimpleEventBus,\nGameObserver" as Events
+    interface "port\nGameRepository, MazeSource,\nRandomSource(+Factory), SeedProvider" as Ports
+  }
+
+  package "observer" {
+    component "HudProjector\n(GameObserver)" as Hud2
+  }
+
+  package "infrastructure" {
+    component "GameRegistry\n(Singleton, in-memory sessions)" as Registry
+    component "JsonMazeAdapter\nLegacyTextMazeAdapter\n(+ LegacyMazeTextReader)" as Adapters
+    component "SeededRandomSource(+Factory)\nClockSeedProvider" as Rand
+  }
+
+  package "config  (Spring composition root)" {
+    component "GameEngineConfiguration\nLevelConfiguration\nMazeCatalogueConfiguration\nRandomnessConfiguration" as Cfg
+  }
+
+  database "In-memory state\nGameRegistry.sessions (ConcurrentHashMap)\nHudProjector.projections (ConcurrentHashMap)" as Mem
+  artifact "classpath: mazes/maze-01.json\nmazes/maze-02.txt\napplication.properties" as Res
+}
+
+' client-side
+Router --> Setup
+Router --> GameC
+GameC --> Board : [state] / (moveRequested)
+GameC --> Hud : [state] [hud] [events]
+Setup --> ApiSvc
+GameC --> ApiSvc
+Setup --> StateSvc
+GameC --> StateSvc
+Setup ..> ErrUtil
+GameC ..> ErrUtil
+
+' HTTP path
+ApiSvc --> Proxy : HTTP/JSON\n(relative /api URLs)
+Proxy --> GC : GET/POST/DELETE /api/games...
+Proxy --> LC : GET /api/levels
+Proxy --> MC : GET /api/mazes
+
+' server wiring
+GC --> Facade
+LC --> Facade
+MC --> Facade
+GC ..> DTO
+LC ..> DTO
+MC ..> DTO
+AEH ..> Facade : maps facade exceptions\nto 400 / 404 / 409
+Facade --> Engine
+Facade --> Creation
+Facade --> Strategy
+Facade --> Hud2 : find(gameId)
+Facade --> Events : publish(GameDeleted)
+Facade --> Ports : GameRepository
+Engine --> Model
+Engine --> Events : publish(...)
+Creation --> Model
+Creation --> Strategy : level.createStrategy()
+Creation --> Ports
+Strategy --> Model
+Events ..> Hud2 : onEvent(DomainEvent)\n(synchronous, in-process)
+Hud2 --> Model : maze lookup (bearing BFS)
+Registry ..|> Ports : implements GameRepository
+Adapters ..|> Ports : implement MazeSource
+Rand ..|> Ports
+Registry --> Mem
+Hud2 --> Mem
+Adapters --> Res
+Cfg ..> Facade : wires beans
+Cfg ..> Engine
+Cfg ..> Registry
+Cfg ..> Hud2
+Cfg ..> Strategy
+
+note bottom of Proxy
+  Communication is request/response HTTP only.
+  No WebSocket, SSE or polling timer exists.
+  No CORS policy is declared on the server;
+  the dev proxy makes calls same-origin.
+end note
+
+note right of Mem
+  No database. Restarting the JVM
+  loses all sessions and HUD projections.
+end note
+@enduml

@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HudProjector.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.observer</a> &gt; <span class="el_source">HudProjector.java</span></div><h1>HudProjector.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.observer;
+
+import com.alexu.cse223.labyrinth.domain.events.DomainEvent;
+import com.alexu.cse223.labyrinth.domain.events.GameDeleted;
+import com.alexu.cse223.labyrinth.domain.events.GameEnded;
+import com.alexu.cse223.labyrinth.domain.events.GameObserver;
+import com.alexu.cse223.labyrinth.domain.events.GameStarted;
+import com.alexu.cse223.labyrinth.domain.events.GemCollected;
+import com.alexu.cse223.labyrinth.domain.events.HeroMoved;
+import com.alexu.cse223.labyrinth.domain.events.LifeLost;
+import com.alexu.cse223.labyrinth.domain.events.TeleportedThroughLoophole;
+import com.alexu.cse223.labyrinth.domain.model.CellType;
+import com.alexu.cse223.labyrinth.domain.model.Direction;
+import com.alexu.cse223.labyrinth.domain.model.GameStatus;
+import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Queue;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+
+public final class HudProjector implements GameObserver {
+
+    private final Function&lt;String, Maze&gt; mazeLookup;
+<span class="fc" id="L31">    private final ConcurrentHashMap&lt;String, Projection&gt; projections = new ConcurrentHashMap&lt;&gt;();</span>
+
+    /**
+     * Creates an observer that resolves maze topology when computing compass updates.
+     * @param mazeLookup lookup from maze id to its validated maze
+     */
+<span class="fc" id="L37">    public HudProjector(Function&lt;String, Maze&gt; mazeLookup) {</span>
+<span class="fc" id="L38">        this.mazeLookup = Objects.requireNonNull(mazeLookup, &quot;mazeLookup&quot;);</span>
+<span class="fc" id="L39">    }</span>
+
+    /**
+     * Applies a published domain fact to the event-fed HUD projection.
+     *
+     * @param event domain event to project
+     */
+    @Override
+    public void onEvent(DomainEvent event) {
+<span class="fc" id="L48">        Objects.requireNonNull(event, &quot;event&quot;);</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (event instanceof GameStarted started) {</span>
+<span class="fc" id="L50">            Maze maze = Objects.requireNonNull(mazeLookup.apply(started.mazeId()), &quot;maze&quot;);</span>
+<span class="fc" id="L51">            projections.put(started.gameId(), new Projection(</span>
+<span class="fc" id="L52">                    started.gameId(),</span>
+<span class="fc" id="L53">                    started.playerName(),</span>
+<span class="fc" id="L54">                    started.levelId(),</span>
+<span class="fc" id="L55">                    GameStatus.IN_PROGRESS.name(),</span>
+<span class="fc" id="L56">                    started.lives(),</span>
+<span class="fc" id="L57">                    started.hero(),</span>
+<span class="fc" id="L58">                    bearing(maze, started.hero()),</span>
+                    0,
+<span class="fc" id="L60">                    started.turn(),</span>
+<span class="fc" id="L61">                    started.mazeId()));</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        } else if (event instanceof GameDeleted deleted) {</span>
+<span class="fc" id="L63">            projections.remove(deleted.gameId());</span>
+        } else {
+<span class="fc" id="L65">            projections.computeIfPresent(event.gameId(), (gameId, current) -&gt; apply(current, event));</span>
+        }
+<span class="fc" id="L67">    }</span>
+
+    /**
+     * Finds the latest event-derived projection for a live game.
+     * @param gameId identifier of the game to inspect
+     * @return current projection, or empty if no start event was processed or the game was deleted
+     */
+    public Optional&lt;Projection&gt; find(String gameId) {
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">        return Optional.ofNullable(gameId == null ? null : projections.get(gameId));</span>
+    }
+
+    private Projection apply(Projection current, DomainEvent event) {
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (event instanceof HeroMoved moved) {</span>
+<span class="fc" id="L80">            return withPosition(current, moved.to(), moved.turn());</span>
+        }
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        if (event instanceof TeleportedThroughLoophole teleported) {</span>
+<span class="fc" id="L83">            return withPosition(current, teleported.to(), teleported.turn());</span>
+        }
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        if (event instanceof LifeLost lost) {</span>
+<span class="fc" id="L86">            Projection positioned = withPosition(current, lost.respawn(), lost.turn());</span>
+<span class="fc" id="L87">            return new Projection(</span>
+<span class="fc" id="L88">                    positioned.gameId(), positioned.playerName(), positioned.levelId(), positioned.status(),</span>
+<span class="fc" id="L89">                    lost.livesRemaining(), positioned.position(), positioned.bearing(),</span>
+<span class="fc" id="L90">                    positioned.gems(), positioned.turns(), positioned.mazeId());</span>
+        }
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        if (event instanceof GemCollected collected) {</span>
+<span class="fc" id="L93">            return new Projection(</span>
+<span class="fc" id="L94">                    current.gameId(), current.playerName(), current.levelId(), current.status(),</span>
+<span class="fc" id="L95">                    collected.livesRemaining(), current.position(), current.bearing(),</span>
+<span class="fc" id="L96">                    collected.gemsCollected(), collected.turn(), current.mazeId());</span>
+        }
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        if (event instanceof GameEnded ended) {</span>
+<span class="fc" id="L99">            return new Projection(</span>
+<span class="fc" id="L100">                    current.gameId(), current.playerName(), current.levelId(), ended.result().name(),</span>
+<span class="fc" id="L101">                    current.lives(), current.position(), current.bearing(),</span>
+<span class="fc" id="L102">                    current.gems(), ended.turn(), current.mazeId());</span>
+        }
+<span class="fc" id="L104">        return current;</span>
+    }
+
+    private Projection withPosition(Projection current, Position position, int turn) {
+<span class="fc" id="L108">        Maze maze = Objects.requireNonNull(mazeLookup.apply(current.mazeId()), &quot;maze&quot;);</span>
+<span class="fc" id="L109">        return new Projection(</span>
+<span class="fc" id="L110">                current.gameId(), current.playerName(), current.levelId(), current.status(),</span>
+<span class="fc" id="L111">                current.lives(), position, bearing(maze, position), current.gems(), turn,</span>
+<span class="fc" id="L112">                current.mazeId());</span>
+    }
+
+    private static String bearing(Maze maze, Position from) {
+<span class="pc bpc" id="L116" title="1 of 2 branches missed.">        if (maze.exits().contains(from)) {</span>
+<span class="nc" id="L117">            return &quot;ARRIVED&quot;;</span>
+        }
+<span class="fc" id="L119">        Queue&lt;Position&gt; frontier = new ArrayDeque&lt;&gt;();</span>
+<span class="fc" id="L120">        Map&lt;Position, Direction&gt; firstDirection = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L121">        Set&lt;Position&gt; visited = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L122">        frontier.add(from);</span>
+<span class="fc" id="L123">        visited.add(from);</span>
+<span class="pc bpc" id="L124" title="1 of 2 branches missed.">        while (!frontier.isEmpty()) {</span>
+<span class="fc" id="L125">            Position current = frontier.remove();</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">            for (Position neighbor : maze.neighbors(current)) {</span>
+<span class="fc bfc" id="L127" title="All 4 branches covered.">                if (visited.contains(neighbor) || !isSafeToWalk(maze.typeAt(neighbor))) {</span>
+<span class="fc" id="L128">                    continue;</span>
+                }
+<span class="fc" id="L130">                Position destination = maze.partnerOf(neighbor).orElse(neighbor);</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">                Direction first = current.equals(from)</span>
+<span class="fc" id="L132">                        ? directionBetween(from, neighbor)</span>
+<span class="fc" id="L133">                        : firstDirection.get(current);</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">                if (maze.exits().contains(destination)) {</span>
+<span class="fc" id="L135">                    return compass(first);</span>
+                }
+<span class="pc bpc" id="L137" title="1 of 2 branches missed.">                if (visited.add(destination)) {</span>
+<span class="fc" id="L138">                    firstDirection.put(destination, first);</span>
+<span class="fc" id="L139">                    frontier.add(destination);</span>
+                }
+<span class="fc" id="L141">            }</span>
+<span class="fc" id="L142">        }</span>
+<span class="nc" id="L143">        throw new IllegalStateException(&quot;no walkable route from &quot; + from + &quot; to an exit in maze '&quot; + maze.id() + &quot;'&quot;);</span>
+    }
+
+    /** The compass must never point at a cell that costs a life: walls are blocked and so are wells. */
+    private static boolean isSafeToWalk(CellType type) {
+<span class="fc bfc" id="L148" title="All 4 branches covered.">        return type.isHeroWalkable() &amp;&amp; type != CellType.WELL;</span>
+    }
+
+    private static Direction directionBetween(Position from, Position to) {
+<span class="pc bpc" id="L152" title="1 of 2 branches missed.">        for (Direction direction : Direction.values()) {</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">            if (from.translate(direction).equals(to)) {</span>
+<span class="fc" id="L154">                return direction;</span>
+            }
+        }
+<span class="nc" id="L157">        throw new IllegalArgumentException(&quot;positions are not adjacent: &quot; + from + &quot; and &quot; + to);</span>
+    }
+
+    private static String compass(Direction direction) {
+<span class="pc bpc" id="L161" title="1 of 4 branches missed.">        return switch (direction) {</span>
+<span class="nc" id="L162">            case UP -&gt; &quot;NORTH&quot;;</span>
+<span class="fc" id="L163">            case DOWN -&gt; &quot;SOUTH&quot;;</span>
+<span class="fc" id="L164">            case LEFT -&gt; &quot;WEST&quot;;</span>
+<span class="fc" id="L165">            case RIGHT -&gt; &quot;EAST&quot;;</span>
+        };
+    }
+
+    /** Immutable HUD state; the level identity is retained for the full game lifecycle. */
+<span class="fc" id="L170">    public record Projection(</span>
+            String gameId,
+            String playerName,
+            String levelId,
+            String status,
+            int lives,
+            Position position,
+            String bearing,
+            int gems,
+            int turns,
+            String mazeId) {
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

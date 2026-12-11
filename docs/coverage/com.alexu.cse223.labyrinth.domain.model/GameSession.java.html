@@ -1,0 +1,413 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameSession.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.model</a> &gt; <span class="el_source">GameSession.java</span></div><h1>GameSession.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.model;
+
+import com.alexu.cse223.labyrinth.domain.port.RandomSource;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Aggregate root: one play-through. It owns the mutable state of a game (hero, enemies, gems, status, turn
+ * counter, random source) and guards its invariants. It contains NO turn logic: that belongs to the engine.
+ */
+public final class GameSession {
+
+    private final String id;
+    private final GameSetup setup;
+    private final Maze maze;
+    private final GameConfig config;
+    private final Hero hero;
+    private final List&lt;Enemy&gt; enemies;
+<span class="fc" id="L26">    private final List&lt;Gem&gt; gems = new ArrayList&lt;&gt;();</span>
+    private final RandomSource random;
+    private final Instant startedAt;
+<span class="fc" id="L29">    private GameStatus status = GameStatus.IN_PROGRESS;</span>
+    private int turn;
+    private Instant endedAt;
+
+    /**
+     * Creates a game with the hero on the maze entrance, 3 lives, no gems and turn 0.
+     *
+     * @param id        unique id of the game
+     * @param setup     the player's choices
+     * @param maze      the (shared, immutable) maze
+     * @param enemies   the enemies, in update order
+     * @param random    the random source for this game (already seeded)
+     * @param startedAt when the game started
+     * @throws NullPointerException if a required argument is {@code null}
+     * @throws IllegalArgumentException if the id is blank, an enemy starts on the Entrance or a forbidden
+     *                                   cell, or two enemies share a cell
+     */
+    public GameSession(String id, GameSetup setup, Maze maze, List&lt;Enemy&gt; enemies,
+                       RandomSource random, Instant startedAt) {
+<span class="fc" id="L48">        this(id, setup, maze, enemies, random, startedAt, GameConfig.DEFAULT);</span>
+<span class="fc" id="L49">    }</span>
+
+    /**
+     * Creates a game with its own immutable rules configuration.
+     *
+     * @param id        unique id of the game
+     * @param setup     the player's choices
+     * @param maze      the (shared, immutable) maze
+     * @param enemies   the enemies, in update order
+     * @param random    the random source for this game (already seeded)
+     * @param startedAt when the game started
+     * @param config    this session's gem-spawning probability and maximum gem count
+     * @throws NullPointerException if a required argument is {@code null}
+     * @throws IllegalArgumentException if the id is blank, an enemy starts on the Entrance or a forbidden
+     *                                  cell, or two enemies share a cell
+     */
+    public GameSession(String id, GameSetup setup, Maze maze, List&lt;Enemy&gt; enemies,
+<span class="fc" id="L66">                       RandomSource random, Instant startedAt, GameConfig config) {</span>
+<span class="fc" id="L67">        this.id = requireText(id, &quot;id&quot;);</span>
+<span class="fc" id="L68">        this.setup = Objects.requireNonNull(setup, &quot;setup&quot;);</span>
+<span class="fc" id="L69">        this.maze = Objects.requireNonNull(maze, &quot;maze&quot;);</span>
+<span class="fc" id="L70">        this.config = Objects.requireNonNull(config, &quot;config&quot;);</span>
+<span class="fc" id="L71">        this.hero = new Hero(maze.entrance());</span>
+<span class="fc" id="L72">        this.enemies = List.copyOf(Objects.requireNonNull(enemies, &quot;enemies&quot;));</span>
+<span class="fc" id="L73">        this.random = Objects.requireNonNull(random, &quot;random&quot;);</span>
+<span class="fc" id="L74">        this.startedAt = Objects.requireNonNull(startedAt, &quot;startedAt&quot;);</span>
+<span class="fc" id="L75">        Set&lt;Position&gt; seenPositions = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        for (Enemy e : this.enemies) {</span>
+<span class="fc" id="L77">            Position enemyPosition = e.position();</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            if (!maze.inBounds(enemyPosition)</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">                    || !maze.typeAt(enemyPosition).isEnemyPassable()</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">                    || enemyPosition.equals(maze.entrance())) {</span>
+<span class="fc" id="L81">                throw new IllegalArgumentException(&quot;enemy &quot; + e.id() + &quot; placed on a forbidden or occupied cell &quot;</span>
+                        + enemyPosition);
+            }
+<span class="fc bfc" id="L84" title="All 2 branches covered.">            if (!seenPositions.add(enemyPosition)) {</span>
+<span class="fc" id="L85">                throw new IllegalArgumentException(&quot;two enemies share the cell &quot; + enemyPosition);</span>
+            }
+<span class="fc" id="L87">        }</span>
+<span class="fc" id="L88">    }</span>
+
+    /**
+     * Game id.
+     *
+     * @return the id
+     */
+    public String id() {
+<span class="fc" id="L96">        return id;</span>
+    }
+
+    /**
+     * The player's choices (name, maze, level, seed).
+     *
+     * @return the setup
+     */
+    public GameSetup setup() {
+<span class="fc" id="L105">        return setup;</span>
+    }
+
+    /**
+     * The maze being played.
+     *
+     * @return the immutable maze
+     */
+    public Maze maze() {
+<span class="fc" id="L114">        return maze;</span>
+    }
+
+    /**
+     * The immutable rules configuration used by this session's gem spawner.
+     *
+     * @return the probability and maximum gem count selected when the session was built
+     */
+    public GameConfig config() {
+<span class="fc" id="L123">        return config;</span>
+    }
+
+    /**
+     * The hero.
+     *
+     * @return the mutable hero object of this game
+     */
+    public Hero hero() {
+<span class="fc" id="L132">        return hero;</span>
+    }
+
+    /**
+     * The enemies in update order.
+     *
+     * @return an unmodifiable list; the enemies themselves are mutable
+     */
+    public List&lt;Enemy&gt; enemies() {
+<span class="fc" id="L141">        return enemies;</span>
+    }
+
+    /**
+     * Gems currently on the board.
+     *
+     * @return a snapshot copy; changing it does not change the game
+     */
+    public List&lt;Gem&gt; gems() {
+<span class="fc" id="L150">        return List.copyOf(gems);</span>
+    }
+
+    /**
+     * Current status.
+     *
+     * @return IN_PROGRESS, WON or LOST
+     */
+    public GameStatus status() {
+<span class="fc" id="L159">        return status;</span>
+    }
+
+    /**
+     * Number of accepted moves so far.
+     *
+     * @return the turn counter, 0 for a new game
+     */
+    public int turn() {
+<span class="fc" id="L168">        return turn;</span>
+    }
+
+    /**
+     * The random source of this game. Every random decision (enemy wandering, gem spawning) draws from it.
+     *
+     * @return the random source
+     */
+    public RandomSource random() {
+<span class="fc" id="L177">        return random;</span>
+    }
+
+    /**
+     * Whether the game has ended.
+     *
+     * @return {@code true} if the status is WON or LOST
+     */
+    public boolean isFinished() {
+<span class="fc bfc" id="L186" title="All 2 branches covered.">        return status != GameStatus.IN_PROGRESS;</span>
+    }
+
+    /**
+     * Counts one accepted move.
+     *
+     * @return the new turn number (1 for the first move)
+     */
+    public int incrementTurn() {
+<span class="fc bfc" id="L195" title="All 2 branches covered.">        if (isFinished()) {</span>
+<span class="fc" id="L196">            throw new IllegalStateException(&quot;a finished game cannot advance its turn&quot;);</span>
+        }
+<span class="fc" id="L198">        turn = Math.incrementExact(turn);</span>
+<span class="fc" id="L199">        return turn;</span>
+    }
+
+    /**
+     * Ends the game with the given result. The first result wins: calling it again on a finished game does
+     * nothing, so a WON can never be turned into a LOST afterwards. The end time is stamped separately by
+     * {@link #markEnded(Instant)}, so the rules do not need a clock.
+     *
+     * @param result WON or LOST
+     * @throws NullPointerException if {@code result} is {@code null}
+     * @throws IllegalArgumentException if {@code result} is IN_PROGRESS
+     */
+    public void finish(GameStatus result) {
+<span class="fc" id="L212">        Objects.requireNonNull(result, &quot;result&quot;);</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">        if (result == GameStatus.IN_PROGRESS) {</span>
+<span class="fc" id="L214">            throw new IllegalArgumentException(&quot;a game cannot finish as IN_PROGRESS&quot;);</span>
+        }
+<span class="fc bfc" id="L216" title="All 2 branches covered.">        if (!isFinished()) {</span>
+<span class="fc" id="L217">            this.status = result;</span>
+        }
+<span class="fc" id="L219">    }</span>
+
+    /**
+     * Finishes the game and records its end time in one aggregate operation. If the game has already finished,
+     * the first terminal result and the first recorded end time are preserved.
+     *
+     * @param result terminal result, either {@link GameStatus#WON} or {@link GameStatus#LOST}
+     * @param at instant at which the game finished
+     * @throws NullPointerException if {@code result} or {@code at} is {@code null}
+     * @throws IllegalArgumentException if {@code result} is {@link GameStatus#IN_PROGRESS}
+     */
+    public void finish(GameStatus result, Instant at) {
+<span class="fc" id="L231">        Objects.requireNonNull(at, &quot;at&quot;);</span>
+<span class="fc" id="L232">        finish(result);</span>
+<span class="fc" id="L233">        markEnded(at);</span>
+<span class="fc" id="L234">    }</span>
+
+    /**
+     * Records the moment the game ended. Ignored while the game is running or if already stamped.
+     *
+     * @param at the end time
+     * @throws NullPointerException if {@code at} is {@code null}
+     */
+    public void markEnded(Instant at) {
+<span class="fc" id="L243">        Objects.requireNonNull(at, &quot;at&quot;);</span>
+<span class="fc bfc" id="L244" title="All 4 branches covered.">        if (isFinished() &amp;&amp; endedAt == null) {</span>
+<span class="fc" id="L245">            this.endedAt = at;</span>
+        }
+<span class="fc" id="L247">    }</span>
+
+    /**
+     * End time of the game.
+     *
+     * @return the end time, or empty while the game is running
+     */
+    public Optional&lt;Instant&gt; endedAt() {
+<span class="fc" id="L255">        return Optional.ofNullable(endedAt);</span>
+    }
+
+    /**
+     * Start time of the game.
+     *
+     * @return the start time
+     */
+    public Instant startedAt() {
+<span class="fc" id="L264">        return startedAt;</span>
+    }
+
+    /**
+     * Builds the score of this game.
+     *
+     * @param now used as the end of the time span if the game is still running
+     * @return gems collected, turns, lives remaining and elapsed time
+     * @throws NullPointerException if {@code now} is {@code null}
+     */
+    public Score score(Instant now) {
+<span class="fc" id="L275">        Objects.requireNonNull(now, &quot;now&quot;);</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">        Instant end = endedAt != null ? endedAt : now;</span>
+<span class="fc" id="L277">        return new Score(hero.gemsCollected(), turn, hero.lives(), Duration.between(startedAt, end));</span>
+    }
+
+    /**
+     * Returns the final score using only the timestamps already recorded by this session.
+     *
+     * @return the final score after the game has ended
+     * @throws IllegalStateException if the game is still running or its end time has not yet been recorded
+     */
+    public Score score() {
+<span class="fc bfc" id="L287" title="All 4 branches covered.">        if (!isFinished() || endedAt == null) {</span>
+<span class="fc" id="L288">            throw new IllegalStateException(&quot;a final score requires a finished game with a recorded end time&quot;);</span>
+        }
+<span class="fc" id="L290">        return score(endedAt);</span>
+    }
+
+    /**
+     * Finds the gem on a cell.
+     *
+     * @param p the cell
+     * @return the gem, or empty if there is none
+     * @throws NullPointerException if {@code p} is {@code null}
+     */
+    public Optional&lt;Gem&gt; gemAt(Position p) {
+<span class="fc" id="L301">        Objects.requireNonNull(p, &quot;p&quot;);</span>
+<span class="fc" id="L302">        return gems.stream().filter(g -&gt; g.position().equals(p)).findFirst();</span>
+    }
+
+    /**
+     * Removes the gem on a cell, if any.
+     *
+     * @param p the cell
+     * @throws NullPointerException if {@code p} is {@code null}
+     */
+    public void removeGemAt(Position p) {
+<span class="fc" id="L312">        Objects.requireNonNull(p, &quot;p&quot;);</span>
+<span class="fc" id="L313">        gems.removeIf(g -&gt; g.position().equals(p));</span>
+<span class="fc" id="L314">    }</span>
+
+    /**
+     * Puts a gem on an in-bounds FLOOR cell. The caller (normally the spawner) is responsible for selecting
+     * an unoccupied position from {@link #freeFloorCells()} and for the configured &quot;at most G gems&quot; limit;
+     * this aggregate enforces cell type and gem-position uniqueness. Actor overlap is not rejected here so
+     * restored / explicitly prepared states can still exercise collision-before-pickup behavior.
+     *
+     * @param g the gem
+     * @throws NullPointerException if {@code g} is {@code null}
+     * @throws IllegalArgumentException if its cell is outside the maze, is not FLOOR, or a gem is already there
+     */
+    public void addGem(Gem g) {
+<span class="fc" id="L327">        Objects.requireNonNull(g, &quot;g&quot;);</span>
+<span class="fc" id="L328">        Position p = g.position();</span>
+<span class="fc bfc" id="L329" title="All 4 branches covered.">        if (!maze.inBounds(p) || maze.typeAt(p) != CellType.FLOOR) {</span>
+<span class="fc" id="L330">            throw new IllegalArgumentException(&quot;a gem must be placed on a FLOOR cell: &quot; + p);</span>
+        }
+<span class="fc bfc" id="L332" title="All 2 branches covered.">        if (gemAt(p).isPresent()) {</span>
+<span class="fc" id="L333">            throw new IllegalArgumentException(&quot;a gem already exists at: &quot; + p);</span>
+        }
+<span class="fc" id="L335">        gems.add(g);</span>
+<span class="fc" id="L336">    }</span>
+
+    /**
+     * Finds the enemy on a cell.
+     *
+     * @param p the cell
+     * @return the enemy, or empty if no enemy stands there
+     * @throws NullPointerException if {@code p} is {@code null}
+     */
+    public Optional&lt;Enemy&gt; enemyAt(Position p) {
+<span class="fc" id="L346">        Objects.requireNonNull(p, &quot;p&quot;);</span>
+<span class="fc" id="L347">        return enemies.stream().filter(e -&gt; e.position().equals(p)).findFirst();</span>
+    }
+
+    /**
+     * Builds a movement snapshot for an enemy belonging to this session. The occupied set contains the
+     * positions of every other enemy, but never the current enemy itself.
+     *
+     * @param enemy an enemy instance owned by this session
+     * @return the current movement facts, including this session's random source
+     * @throws IllegalArgumentException if {@code enemy} is not one of this session's enemy instances
+     * @throws IllegalStateException if an enemy's current position is invalid or two enemies now overlap
+     */
+    public MovementContext contextFor(Enemy enemy) {
+<span class="pc bpc" id="L360" title="1 of 4 branches missed.">        if (enemy == null || !enemies.contains(enemy)) {</span>
+<span class="fc" id="L361">            throw new IllegalArgumentException(&quot;enemy does not belong to this session&quot;);</span>
+        }
+<span class="fc" id="L363">        Position self = enemy.position();</span>
+<span class="pc bpc" id="L364" title="2 of 4 branches missed.">        if (!maze.inBounds(self) || !maze.typeAt(self).isEnemyPassable()) {</span>
+<span class="nc" id="L365">            throw new IllegalStateException(&quot;enemy &quot; + enemy.id() + &quot; is not on a legal enemy cell: &quot; + self);</span>
+        }
+<span class="fc" id="L367">        Set&lt;Position&gt; occupied = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L368" title="All 2 branches covered.">        for (Enemy other : enemies) {</span>
+<span class="fc bfc" id="L369" title="All 2 branches covered.">            if (other == enemy) {</span>
+<span class="fc" id="L370">                continue;</span>
+            }
+<span class="fc" id="L372">            Position otherPosition = other.position();</span>
+<span class="pc bpc" id="L373" title="2 of 4 branches missed.">            if (!maze.inBounds(otherPosition) || !maze.typeAt(otherPosition).isEnemyPassable()) {</span>
+<span class="nc" id="L374">                throw new IllegalStateException(&quot;enemy &quot; + other.id()</span>
+                        + &quot; is not on a legal enemy cell: &quot; + otherPosition);
+            }
+<span class="pc bpc" id="L377" title="1 of 4 branches missed.">            if (otherPosition.equals(self) || !occupied.add(otherPosition)) {</span>
+<span class="fc" id="L378">                throw new IllegalStateException(&quot;multiple enemies occupy: &quot; + otherPosition);</span>
+            }
+<span class="fc" id="L380">        }</span>
+<span class="fc" id="L381">        return new MovementContext(self, hero.position(), maze, occupied, random);</span>
+    }
+
+    private static String requireText(String value, String name) {
+<span class="fc" id="L385">        Objects.requireNonNull(value, name);</span>
+<span class="pc bpc" id="L386" title="1 of 2 branches missed.">        if (value.isBlank()) {</span>
+<span class="nc" id="L387">            throw new IllegalArgumentException(name + &quot; must not be blank&quot;);</span>
+        }
+<span class="fc" id="L389">        return value;</span>
+    }
+
+    /**
+     * Cells where a gem may appear: FLOOR cells with no hero, no enemy and no gem (decision D-23).
+     *
+     * @return the positions in row-major order (top row first), so that &quot;the i-th free cell&quot; is reproducible
+     */
+    public List&lt;Position&gt; freeFloorCells() {
+<span class="fc" id="L398">        List&lt;Position&gt; free = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L399" title="All 2 branches covered.">        for (int y = 0; y &lt; maze.height(); y++) {</span>
+<span class="fc bfc" id="L400" title="All 2 branches covered.">            for (int x = 0; x &lt; maze.width(); x++) {</span>
+<span class="fc" id="L401">                Position p = new Position(x, y);</span>
+<span class="fc bfc" id="L402" title="All 2 branches covered.">                if (maze.typeAt(p) == CellType.FLOOR</span>
+<span class="fc bfc" id="L403" title="All 2 branches covered.">                        &amp;&amp; !p.equals(hero.position())</span>
+<span class="fc bfc" id="L404" title="All 2 branches covered.">                        &amp;&amp; enemyAt(p).isEmpty()</span>
+<span class="fc bfc" id="L405" title="All 2 branches covered.">                        &amp;&amp; gemAt(p).isEmpty()) {</span>
+<span class="fc" id="L406">                    free.add(p);</span>
+                }
+            }
+        }
+<span class="fc" id="L410">        return free;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

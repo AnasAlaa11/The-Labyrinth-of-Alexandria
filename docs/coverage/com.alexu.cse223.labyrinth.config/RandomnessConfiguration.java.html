@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RandomnessConfiguration.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.config</a> &gt; <span class="el_source">RandomnessConfiguration.java</span></div><h1>RandomnessConfiguration.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.config;
+
+import com.alexu.cse223.labyrinth.domain.creation.GameSessionBuilder;
+import com.alexu.cse223.labyrinth.domain.model.GameConfig;
+import com.alexu.cse223.labyrinth.domain.port.RandomSourceFactory;
+import com.alexu.cse223.labyrinth.domain.port.SeedProvider;
+import com.alexu.cse223.labyrinth.infrastructure.ClockSeedProvider;
+import com.alexu.cse223.labyrinth.infrastructure.SeededRandomSourceFactory;
+import java.time.Clock;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/** Spring composition-root wiring for the game's clock and deterministic randomness adapters. */
+@Configuration(proxyBeanMethods = false)
+<span class="fc" id="L17">public class RandomnessConfiguration {</span>
+
+    /**
+     * Exposes one UTC clock for infrastructure that needs wall-clock time or an omitted seed.
+     *
+     * @return the application clock
+     */
+    @Bean
+    public Clock clock() {
+<span class="fc" id="L26">        return Clock.systemUTC();</span>
+    }
+
+    /**
+     * Exposes the seeded random-source factory for per-session injection.
+     *
+     * @return a factory that creates a fresh source for each seed
+     */
+    @Bean
+    public RandomSourceFactory randomSourceFactory() {
+<span class="fc" id="L36">        return new SeededRandomSourceFactory();</span>
+    }
+
+    /**
+     * Exposes the seed provider using the same injected clock used by the application.
+     *
+     * @param clock the application clock
+     * @return the provider for omitted game seeds
+     */
+    @Bean
+    public SeedProvider seedProvider(Clock clock) {
+<span class="fc" id="L47">        return new ClockSeedProvider(clock);</span>
+    }
+
+    /**
+     * Creates the immutable gem rule configuration from the existing application properties.
+     *
+     * @param probability configured probability of spawning a gem
+     * @param maxGems maximum number of gems present at once
+     * @return validated game configuration for the engine's gem spawner and start-game request
+     */
+    @Bean
+    public GameConfig gameConfig(
+            @Value(&quot;${labyrinth.gem.probability:0.15}&quot;) double probability,
+            @Value(&quot;${labyrinth.gem.max-count:3}&quot;) int maxGems) {
+<span class="fc" id="L61">        return new GameConfig(probability, maxGems);</span>
+    }
+
+    /**
+     * Exposes a supplier that creates a new mutable builder for each game creation.
+     *
+     * &lt;p&gt;The supplier itself is safe to share as a Spring singleton; the builder it returns is not.
+     * Request-specific values must be applied to the newly returned instance.&lt;/p&gt;
+     *
+     * @param clock the application clock used to timestamp the session
+     * @param seedProvider resolves an omitted request seed
+     * @param randomSourceFactory creates the session-owned seeded random stream
+     * @return a factory for fresh {@link GameSessionBuilder} instances
+     */
+    @Bean
+    public Supplier&lt;GameSessionBuilder&gt; sessionBuilderSupplier(
+            Clock clock, SeedProvider seedProvider, RandomSourceFactory randomSourceFactory) {
+<span class="fc" id="L78">        return () -&gt; new GameSessionBuilder(clock, seedProvider, randomSourceFactory);</span>
+    }
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

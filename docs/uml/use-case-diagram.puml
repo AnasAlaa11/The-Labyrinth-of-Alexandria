@@ -1,0 +1,86 @@
+@startuml use-case-diagram
+title Labyrinth of Alexandria - Use Case Diagram\n(reverse-engineered from the implemented Angular client + Spring Boot REST API)
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #FDFDF5
+  BorderColor #555555
+}
+skinparam note {
+  BackgroundColor #FFF8DC
+  BorderColor #999999
+}
+
+actor "Player\n(browser user)" as Player
+
+rectangle "Labyrinth of Alexandria\n(Angular SPA  +  Spring Boot REST API, base path /api)" {
+
+  package "Session set-up (SetupComponent, route '/')" {
+    usecase "UC1  Browse Maze Catalogue\n[GET /api/mazes]" as UC1
+    usecase "UC2  Browse Level Catalogue\n[GET /api/levels]" as UC2
+    usecase "UC3  Start New Game\n[POST /api/games]\nname, maze, level" as UC3
+    usecase "UC3a  Specify Random Seed\n(optional field)" as UC3a
+  }
+
+  package "Playing (GameComponent, route '/game/:gameId')" {
+    usecase "UC4  Move Hero\n[POST /api/games/{id}/moves]\nUP / DOWN / LEFT / RIGHT" as UC4
+    usecase "UC5  View HUD and Exit Compass\n[GET /api/games/{id}/hud]" as UC5
+    usecase "UC6  Restore Game View\n[GET /api/games/{id}]" as UC6
+    usecase "UC7  Restart Game\n[POST /api/games/{id}/restart]" as UC7
+    usecase "UC8  Abandon Game\n[DELETE /api/games/{id}]" as UC8
+  }
+
+  package "Server-side consequences of a move (<<system>>, no actor input)" {
+    usecase "UC9  Move Enemies" as UC9
+    usecase "UC10  Collect Gem" as UC10
+    usecase "UC11  Lose Life\n(well or enemy contact)" as UC11
+    usecase "UC12  Teleport Through Loophole" as UC12
+    usecase "UC13  Win Game (reach EXIT)" as UC13
+    usecase "UC14  Lose Game (0 lives)" as UC14
+    usecase "UC15  Spawn Gem\n(probabilistic)" as UC15
+  }
+}
+
+Player --> UC3
+Player --> UC4
+Player --> UC7
+Player --> UC8
+Player --> UC6
+Player --> UC5
+
+' includes justified by code
+UC3 ..> UC1 : <<include>>
+UC3 ..> UC2 : <<include>>
+UC4 ..> UC5 : <<include>>
+UC7 ..> UC5 : <<include>>
+UC6 ..> UC5 : <<include>>
+UC4 ..> UC9 : <<include>>
+
+' extends justified by conditional branches in GameEngine.play
+UC3a .u.> UC3 : <<extend>>\n[seed typed]
+UC10 .u.> UC4 : <<extend>>\n[destination holds a gem,\nno enemy contact]
+UC11 .u.> UC4 : <<extend>>\n[WELL cell or\nhero/enemy share a cell]
+UC12 .u.> UC4 : <<extend>>\n[destination is LOOPHOLE]
+UC13 .u.> UC4 : <<extend>>\n[destination is EXIT]
+UC15 .u.> UC4 : <<extend>>\n[game still in progress\nand random roll < probability]
+UC14 .u.> UC11 : <<extend>>\n[lives == 0]
+
+note as N1
+  <b>UI vs API-only</b>
+  All 8 REST endpoints are called by the Angular client
+  (GameApiService), so no use case is API-only.
+  API-only nuances: Direction.parse() accepts lower-case/padded
+  strings, and a seed may be omitted/any long value
+  (UI restricts seed to a safe integer).
+  Not implemented (not shown): fog of war, persistence,
+  leaderboard, push/WebSocket updates, maze editing.
+
+  <b>HUD note (UC5)</b>: the Angular HUD reads lives, position,
+  turn, gems, level, status and bearing from the event-fed GET /hud
+  projection when available; current state is a fallback while it loads.
+  <b>UC9 note</b>: enemies are skipped when the hero reaches EXIT
+  or loses the last life during the hero-effects phase.
+end note
+
+@enduml

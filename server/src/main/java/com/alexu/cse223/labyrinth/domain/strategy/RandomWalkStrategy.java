@@ -15,6 +15,7 @@ import java.util.Objects;
  */
 public final class RandomWalkStrategy implements EnemyMovementStrategy {
 
+    /** {@inheritDoc} */
     @Override
     public Position nextPosition(MovementContext ctx) {
         Objects.requireNonNull(ctx, "ctx");

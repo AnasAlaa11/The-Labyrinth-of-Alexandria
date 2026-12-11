@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LifeLoss.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.engine</a> &gt; <span class="el_source">LifeLoss.java</span></div><h1>LifeLoss.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.engine;
+
+import com.alexu.cse223.labyrinth.domain.events.DomainEvent;
+import com.alexu.cse223.labyrinth.domain.events.LifeLost;
+import com.alexu.cse223.labyrinth.domain.model.GameSession;
+import com.alexu.cse223.labyrinth.domain.model.GameStatus;
+import java.util.List;
+
+/** The one place that implements &quot;lose a life, go back to the entrance, and lose the game at 0 lives&quot;. */
+public final class LifeLoss {
+
+    private LifeLoss() {
+    }
+
+    /**
+     * Takes one life from the hero, returns the hero to the entrance (also when it was the last life), records a
+     * {@link LifeLost} event and finishes the game as LOST when no lives are left.
+     *
+     * @param session the game
+     * @param cause   {@link LifeLost#WELL} or {@link LifeLost#ENEMY_CONTACT}
+     * @param events  list to which the event is appended
+     */
+    public static void apply(GameSession session, String cause, List&lt;DomainEvent&gt; events) {
+<span class="fc" id="L24">        int left = session.hero().loseLife();</span>
+<span class="fc" id="L25">        session.hero().returnTo(session.maze().entrance());</span>
+<span class="fc" id="L26">        events.add(new LifeLost(session.id(), session.turn(), cause, left, session.maze().entrance()));</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">        if (left == 0) {</span>
+<span class="fc" id="L28">            session.finish(GameStatus.LOST);</span>
+        }
+<span class="fc" id="L30">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

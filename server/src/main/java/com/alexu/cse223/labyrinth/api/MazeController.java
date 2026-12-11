@@ -14,10 +14,18 @@ public class MazeController {
 
     private final GameFacade gameFacade;
 
+    /**
+     * Creates the maze-catalogue endpoint with its application-layer facade.
+     * @param gameFacade facade that exposes immutable maze summaries
+     */
     public MazeController(GameFacade gameFacade) {
         this.gameFacade = gameFacade;
     }
 
+    /**
+     * Lists the mazes that are loaded and selectable by id.
+     * @return immutable REST summaries containing each maze's dimensions
+     */
     @GetMapping
     public List<MazeSummaryResponse> listMazes() {
         return gameFacade.listMazes().stream()

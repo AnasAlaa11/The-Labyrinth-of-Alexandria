@@ -27,10 +27,21 @@ public class GameController {
 
     private final GameFacade gameFacade;
 
+    /**
+     * Creates the REST controller with its application-layer entry point.
+     * @param gameFacade facade that owns game operations and domain-to-view mapping
+     */
     public GameController(GameFacade gameFacade) {
         this.gameFacade = gameFacade;
     }
 
+    /**
+     * Starts a game and returns its initial state with a {@code Location} header.
+     * @param request player, maze, level and optional seed values
+     * @return 201 response containing the created game's REST representation
+     * @throws com.alexu.cse223.labyrinth.facade.InvalidRequestException if a required value is blank
+     * @throws com.alexu.cse223.labyrinth.facade.ResourceNotFoundException if the maze or level is unknown
+     */
     @PostMapping
     public ResponseEntity<GameStateResponse> createGame(@RequestBody StartGameRequest request) {
         GameStateView game = gameFacade.startGame(
@@ -39,6 +50,12 @@ public class GameController {
         return ResponseEntity.created(location).body(toResponse(game));
     }
 
+    /**
+     * Returns the current server-authoritative state of one game.
+     * @param id game identifier from the resource path
+     * @return current maze, hero, enemy, gem, turn and lifecycle state
+     * @throws com.alexu.cse223.labyrinth.facade.ResourceNotFoundException if no game has this identifier
+     */
     @GetMapping("/{id}")
     public GameStateResponse getGame(@PathVariable String id) {
         return toResponse(gameFacade.getGame(id));
@@ -65,6 +82,15 @@ public class GameController {
                 hud.bearing(), hud.gems(), hud.turns(), score);
     }
 
+    /**
+     * Applies one requested turn and returns the resulting state together with emitted events.
+     * @param id game identifier from the resource path
+     * @param request requested movement direction
+     * @return post-turn state and events produced by the accepted move
+     * @throws com.alexu.cse223.labyrinth.facade.InvalidRequestException if the direction or move is invalid
+     * @throws com.alexu.cse223.labyrinth.facade.ResourceNotFoundException if no game has this identifier
+     * @throws com.alexu.cse223.labyrinth.facade.ConflictException if the game is already finished
+     */
     @PostMapping("/{id}/moves")
     public GameMoveResponse move(
             @PathVariable String id,
@@ -75,11 +101,23 @@ public class GameController {
                 moved.events().stream().map(GameController::toResponse).toList());
     }
 
+    /**
+     * Rebuilds a game from its original setup while retaining its resource identifier.
+     * @param id game identifier from the resource path
+     * @return newly initialized state at turn zero
+     * @throws com.alexu.cse223.labyrinth.facade.ResourceNotFoundException if no game has this identifier
+     */
     @PostMapping("/{id}/restart")
     public GameStateResponse restart(@PathVariable String id) {
         return toResponse(gameFacade.restart(id));
     }
 
+    /**
+     * Removes a game and returns the REST contract's empty 204 response.
+     * @param id game identifier from the resource path
+     * @return empty response with status 204
+     * @throws com.alexu.cse223.labyrinth.facade.ResourceNotFoundException if no game has this identifier
+     */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteGame(@PathVariable String id) {
         gameFacade.deleteGame(id);

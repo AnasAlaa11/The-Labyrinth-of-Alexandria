@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, Input } from '@angular/core';
-import { GameState } from '../../../core/models/game-state.model';
+import { GameHudModel, GameState } from '../../../core/models/game-state.model';
 
 @Component({
   selector: 'app-game-info',
@@ -10,19 +10,19 @@ import { GameState } from '../../../core/models/game-state.model';
     <div class="info-grid" *ngIf="state">
       <div class="info-cell">
         <span class="info-label">HERO POSITION</span>
-        <strong class="info-value position-value">({{ state.hero.x }}, {{ state.hero.y }})</strong>
+        <strong class="info-value position-value">({{ hud?.position?.x ?? state.hero.x }}, {{ hud?.position?.y ?? state.hero.y }})</strong>
       </div>
       <div class="info-cell">
         <span class="info-label">TURN COUNTER</span>
-        <strong class="info-value">{{ state.turn }}</strong>
+        <strong class="info-value">{{ hud?.turns ?? state.turn }}</strong>
       </div>
       <div class="info-cell">
         <span class="info-label">GEMS COLLECTED</span>
-        <strong class="info-value gem-value"><span aria-hidden="true">◆</span> {{ state.hero.gemsCollected }}</strong>
+        <strong class="info-value gem-value"><span aria-hidden="true">◆</span> {{ hud?.gems ?? state.hero.gemsCollected }}</strong>
       </div>
       <div class="info-cell">
         <span class="info-label">CURRENT LEVEL</span>
-        <strong class="info-value level-value">{{ levelId ?? state.levelId }}</strong>
+        <strong class="info-value level-value">{{ hud?.levelId ?? state.levelId }}</strong>
       </div>
     </div>
   `,
@@ -41,5 +41,5 @@ import { GameState } from '../../../core/models/game-state.model';
 })
 export class GameInfoComponent {
   @Input({ required: true }) state!: GameState;
-  @Input() levelId: string | null = null;
+  @Input() hud: GameHudModel | null = null;
 }

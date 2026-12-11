@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LevelRegistry.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.strategy</a> &gt; <span class="el_source">LevelRegistry.java</span></div><h1>LevelRegistry.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.strategy;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.TreeMap;
+
+/**
+ * Resolves level creators registered through dependency injection.
+ *
+ * &lt;p&gt;The composition root supplies every {@link LevelDefinition} registration as a constructor list.
+ * The registry snapshots that collection, rejects invalid or duplicate registrations during initialization,
+ * and keeps the public catalogue in deterministic identifier order.&lt;/p&gt;
+ */
+public final class LevelRegistry {
+
+    private final Map&lt;String, LevelDefinition&gt; levelsById;
+    private final List&lt;LevelDefinition&gt; orderedLevels;
+
+    /**
+     * Builds the registry from all discovered level definitions.
+     *
+     * @param levels level creator registrations supplied by dependency injection
+     * @throws NullPointerException if the registration list is null
+     * @throws IllegalStateException if a registration is null, has invalid metadata, or duplicates an ID
+     */
+<span class="fc" id="L30">    public LevelRegistry(List&lt;LevelDefinition&gt; levels) {</span>
+<span class="fc" id="L31">        Objects.requireNonNull(levels, &quot;levels&quot;);</span>
+<span class="fc" id="L32">        Map&lt;String, LevelDefinition&gt; indexed = new TreeMap&lt;&gt;();</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        for (LevelDefinition level : new ArrayList&lt;&gt;(levels)) {</span>
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">            if (level == null) {</span>
+<span class="nc" id="L35">                throw new IllegalStateException(&quot;Level registry cannot contain a null definition&quot;);</span>
+            }
+
+<span class="fc" id="L38">            String id = level.id();</span>
+<span class="fc bfc" id="L39" title="All 6 branches covered.">            if (id == null || id.isBlank() || !id.equals(id.strip())</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">                    || !id.equals(id.toLowerCase(Locale.ROOT))) {</span>
+<span class="fc" id="L41">                throw new IllegalStateException(&quot;Invalid level ID registered by &quot;</span>
+<span class="fc" id="L42">                        + level.getClass().getName() + &quot;: '&quot; + id + &quot;'&quot;);</span>
+            }
+<span class="pc bpc" id="L44" title="2 of 4 branches missed.">            if (level.displayName() == null || level.displayName().isBlank()) {</span>
+<span class="nc" id="L45">                throw new IllegalStateException(&quot;Level '&quot; + id + &quot;' must have a non-blank display name&quot;);</span>
+            }
+<span class="fc bfc" id="L47" title="All 2 branches covered.">            if (level.enemyCount() &lt; 2) {</span>
+<span class="fc" id="L48">                throw new IllegalStateException(&quot;Level '&quot; + id + &quot;' must configure at least two enemies&quot;);</span>
+            }
+
+<span class="fc" id="L51">            LevelDefinition previous = indexed.putIfAbsent(id, level);</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">            if (previous != null) {</span>
+<span class="fc" id="L53">                throw new IllegalStateException(&quot;Duplicate level ID '&quot; + id + &quot;' registered by &quot;</span>
+<span class="fc" id="L54">                        + previous.getClass().getName() + &quot; and &quot; + level.getClass().getName());</span>
+            }
+<span class="fc" id="L56">        }</span>
+
+<span class="fc" id="L58">        this.levelsById = Map.copyOf(indexed);</span>
+<span class="fc" id="L59">        this.orderedLevels = List.copyOf(indexed.values());</span>
+<span class="fc" id="L60">    }</span>
+
+    /**
+     * Finds a level by its exact, lower-case ID. IDs are not trimmed or case-normalized.
+     *
+     * @param id exact level ID
+     * @return the matching definition, or empty when the ID is null or unknown
+     */
+    public Optional&lt;LevelDefinition&gt; find(String id) {
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        return Optional.ofNullable(id == null ? null : levelsById.get(id));</span>
+    }
+
+    /**
+     * Returns the complete level catalogue sorted by ID.
+     *
+     * @return an immutable snapshot in deterministic order
+     */
+    public List&lt;LevelDefinition&gt; all() {
+<span class="fc" id="L78">        return orderedLevels;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

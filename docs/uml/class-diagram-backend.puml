@@ -1,0 +1,641 @@
+@startuml class-diagram-backend
+title Labyrinth of Alexandria - Backend Class Diagram (as implemented, com.alexu.cse223.labyrinth)
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 90
+skinparam note {
+  BackgroundColor #FFF8DC
+  BorderColor #999999
+}
+hide empty members
+
+' =====================================================================
+package "api" as pkg_api {
+  class GameController <<RestController>> {
+    -gameFacade: GameFacade
+    +createGame(request: StartGameRequest): ResponseEntity<GameStateResponse>
+    +getGame(id: String): GameStateResponse
+    +getHud(id: String): GameHudResponse
+    +move(id: String, request: MoveRequest): GameMoveResponse
+    +restart(id: String): GameStateResponse
+    +deleteGame(id: String): ResponseEntity<Void>
+    -{static} toResponse(game: GameStateView): GameStateResponse
+    -{static} toResponse(event: GameEventView): GameEventResponse
+  }
+  class LevelController <<RestController>> {
+    -gameFacade: GameFacade
+    +listLevels(): List<LevelSummaryResponse>
+  }
+  class MazeController <<RestController>> {
+    -gameFacade: GameFacade
+    +listMazes(): List<MazeSummaryResponse>
+  }
+  class ApiExceptionHandler <<RestControllerAdvice>> {
+    +handleInvalidRequest(e): ProblemDetail
+    +handleNotFound(e): ProblemDetail
+    +handleConflict(e): ProblemDetail
+    +handleUnreadableRequest(): ProblemDetail
+  }
+  package "dto (api.dto)" as pkg_dto {
+    class StartGameRequest <<record>> {
+      +playerName: String
+      +mazeId: String
+      +level: String
+      +seed: Long
+    }
+    class MoveRequest <<record>> {
+      +direction: String
+    }
+    class GameStateResponse <<record>> {
+      +gameId, playerName, levelId: String
+      +seed: long
+      +status: String
+      +turn: int
+      +hero: HeroResponse
+      +enemies: List<EnemyResponse>
+      +gems: List<PositionResponse>
+      +maze: MazeResponse
+    }
+    class GameMoveResponse <<record>> {
+      +state: GameStateResponse
+      +events: List<GameEventResponse>
+    }
+    class GameHudResponse <<record>> {
+      +gameId, playerName, levelId, status: String
+      +lives: int
+      +position: PositionResponse
+      +bearing: String
+      +gems, turns: int
+      +score: ScoreResponse
+    }
+    class LevelSummaryResponse <<record>> {
+      +id, name: String
+      +enemyCount: int
+    }
+    class MazeSummaryResponse <<record>> {
+      +id, name: String
+      +width, height: int
+    }
+  }
+}
+
+package "facade" as pkg_facade {
+  class GameFacade <<Facade>> {
+    -mazeCatalogue: MazeCatalogue
+    -levelRegistry: LevelRegistry
+    -gameRepository: GameRepository
+    -sessionBuilderSupplier: Supplier<GameSessionBuilder>
+    -gameConfig: GameConfig
+    -gameEngine: GameEngine
+    -clock: Clock
+    -eventPublisher: EventPublisher
+    -hudProjector: HudProjector
+    +listMazes(): List<MazeSummary>
+    +listLevels(): List<LevelSummary>
+    +startGame(playerName: String, mazeId: String, levelId: String, seed: Long): GameStateView
+    +move(id: String, direction: String): GameMoveView
+    +restart(id: String): GameStateView
+    +deleteGame(id: String): void
+    +getGame(id: String): GameStateView
+    +getHud(id: String): GameHudView
+    -findGame(id: String): GameSession
+    -{static} toEventView(event: DomainEvent): GameEventView
+  }
+  class GameStateView <<record>>
+  class GameMoveView <<record>> {
+    +state: GameStateView
+    +events: List<GameEventView>
+  }
+  class GameHudView <<record>>
+  class GameEventView <<record>> {
+    +type: String
+    +turn: int
+    +data: Map<String,Object>
+  }
+  class LevelSummary <<record>>
+  class MazeSummary <<record>>
+  class InvalidRequestException
+  class ResourceNotFoundException
+  class ConflictException
+}
+
+' =====================================================================
+package "domain / model" as pkg_model {
+  class GameSession {
+    -id: String
+    -setup: GameSetup
+    -maze: Maze
+    -config: GameConfig
+    -hero: Hero
+    -enemies: List<Enemy>
+    -gems: List<Gem>
+    -random: RandomSource
+    -startedAt: Instant
+    -status: GameStatus
+    -turn: int
+    -endedAt: Instant
+    +isFinished(): boolean
+    +incrementTurn(): int
+    +finish(result: GameStatus): void
+    +markEnded(at: Instant): void
+    +score(now: Instant): Score
+    +gemAt(p: Position): Optional<Gem>
+    +addGem(g: Gem): void
+    +removeGemAt(p: Position): void
+    +enemyAt(p: Position): Optional<Enemy>
+    +freeFloorCells(): List<Position>
+    +contextFor(enemy: Enemy): MovementContext
+  }
+  class Hero {
+    {static} +INITIAL_LIVES: int = 3
+    {static} +MAX_LIVES: int = 5
+    -position: Position
+    -lives: int
+    -gemsCollected: int
+    +moveTo(p: Position): void
+    +returnTo(p: Position): void
+    +loseLife(): int
+    +collectGem(): boolean
+    +isAlive(): boolean
+  }
+  class Enemy {
+    -id: int
+    -position: Position
+    -strategy: EnemyMovementStrategy
+    +chooseNext(ctx: MovementContext): Position
+    +moveTo(p: Position): void
+    +changeStrategy(s: EnemyMovementStrategy): void
+  }
+  class Gem <<record>> {
+    +position: Position
+  }
+  class Maze {
+    -id: String
+    -name: String
+    -cells: CellType[][]
+    -entrance: Position
+    -exits: List<Position>
+    -partners: Map<Position,Position>
+    {static} +of(def: MazeDefinition): Maze
+    +inBounds(p: Position): boolean
+    +typeAt(p: Position): CellType
+    +partnerOf(p: Position): Optional<Position>
+    +neighbors(p: Position): List<Position>
+    +entrance(): Position
+    +exits(): List<Position>
+  }
+  class MazeDefinition <<record>> {
+    +id, name: String
+    +cells: CellType[][]
+    +loopholePairs: Map<Position,Position>
+  }
+  class MovementContext <<record>> {
+    +self, hero: Position
+    +maze: Maze
+    +occupied: Set<Position>
+    +random: RandomSource
+    +legalMoves(): List<Position>
+  }
+  class Position <<record>> {
+    +x, y: int
+    +translate(d: Direction): Position
+    +manhattan(o: Position): int
+  }
+  class GameSetup <<record>> {
+    +playerName, mazeId, levelId: String
+    +seed: long
+  }
+  class GameConfig <<record>> {
+    +gemProbability: double
+    +maxGems: int
+    {static} +DEFAULT: GameConfig
+  }
+  class Score <<record>> {
+    +gemsCollected, turns, livesRemaining: int
+    +elapsed: Duration
+  }
+  interface EnemyMovementStrategy <<Strategy>> {
+    +nextPosition(ctx: MovementContext): Position
+  }
+  enum CellType {
+    WALL
+    FLOOR
+    ENTRANCE
+    EXIT
+    WELL
+    LOOPHOLE
+    +isHeroWalkable(): boolean
+    +isEnemyPassable(): boolean
+  }
+  enum Direction {
+    UP
+    DOWN
+    LEFT
+    RIGHT
+    {static} +parse(s: String): Direction
+  }
+  enum GameStatus {
+    IN_PROGRESS
+    WON
+    LOST
+  }
+  class IllegalMoveException
+  class GameFinishedException
+  class InvalidMazeException
+  class MazeLoadException
+}
+
+package "domain / engine" as pkg_engine {
+  class GameEngine {
+    -effects: CellEffectRegistry
+    -spawner: GemSpawner
+    -collisions: CollisionResolver
+    -publisher: EventPublisher
+    -clock: Clock
+    +start(session: GameSession): void
+    +play(session: GameSession, direction: Direction): TurnResult
+    -applyHeroEffects(s: GameSession, stepped: Position, events: List<DomainEvent>): void
+    -moveEnemies(s: GameSession): void
+  }
+  interface CellEffect {
+    +appliesTo(): CellType
+    +apply(session: GameSession, events: List<DomainEvent>): void
+  }
+  class WellEffect
+  class LoopholeEffect
+  class ExitEffect
+  class CellEffectRegistry {
+    -effects: Map<CellType,CellEffect>
+    {static} +withDefaults(): CellEffectRegistry
+    {static} +withDefaultsAnd(extra: CellEffect...): CellEffectRegistry
+    +effectFor(type: CellType): Optional<CellEffect>
+  }
+  class CollisionResolver {
+    +resolveContact(session: GameSession, events: List<DomainEvent>): boolean
+  }
+  class LifeLoss <<utility>> {
+    {static} +apply(session: GameSession, cause: String, events: List<DomainEvent>): void
+  }
+  interface GemSpawner {
+    +trySpawn(session: GameSession, events: List<DomainEvent>): Optional<Gem>
+  }
+  class ProbabilisticGemSpawner
+  class TurnResult <<record>> {
+    +events: List<DomainEvent>
+    +status: GameStatus
+  }
+}
+
+package "domain / events  (Observer pattern)" as pkg_events {
+  interface DomainEvent {
+    +gameId(): String
+    +turn(): int
+    +type(): String
+    +describe(): Map<String,Object>
+  }
+  interface GameObserver <<FunctionalInterface>> {
+    +onEvent(e: DomainEvent): void
+  }
+  interface EventPublisher {
+    +subscribe(o: GameObserver): void
+    +unsubscribe(o: GameObserver): void
+    +publish(e: DomainEvent): void
+  }
+  class SimpleEventBus {
+    -observers: CopyOnWriteArrayList<GameObserver>
+  }
+  class GameStarted <<record>>
+  class HeroMoved <<record>>
+  class TeleportedThroughLoophole <<record>>
+  class LifeLost <<record>> {
+    {static} +WELL: String
+    {static} +ENEMY_CONTACT: String
+  }
+  class GemCollected <<record>>
+  class GemSpawned <<record>>
+  class GameEnded <<record>>
+  class GameDeleted <<record>>
+}
+
+package "observer" as pkg_observer {
+  class HudProjector {
+    -mazeLookup: Function<String,Maze>
+    -projections: ConcurrentHashMap<String,Projection>
+    +onEvent(event: DomainEvent): void
+    +find(gameId: String): Optional<Projection>
+    -apply(current: Projection, event: DomainEvent): Projection
+    -{static} bearing(maze: Maze, from: Position): String
+  }
+  class "HudProjector.Projection" as Projection <<record>> {
+    +gameId, playerName, levelId, status: String
+    +lives: int
+    +position: Position
+    +bearing: String
+    +gems, turns: int
+    +mazeId: String
+  }
+}
+
+package "domain / strategy  (Factory Method + Strategy)" as pkg_strategy {
+  interface LevelDefinition <<Factory Method creator>> {
+    +id(): String
+    +displayName(): String
+    +enemyCount(): int
+    +createStrategy(): EnemyMovementStrategy
+  }
+  abstract class AbstractLevel {
+    -id: String
+    -displayName: String
+    -enemyCount: int
+    +{abstract} createStrategy(): EnemyMovementStrategy
+  }
+  class EasyLevel
+  class MediumLevel {
+    -sensingRadius: int
+  }
+  class HardLevel
+  class LevelRegistry {
+    -levelsById: Map<String,LevelDefinition>
+    +find(id: String): Optional<LevelDefinition>
+    +all(): List<LevelDefinition>
+  }
+  class RandomWalkStrategy
+  class GreedyChaseStrategy {
+    -radius: int
+  }
+  class ShortestPathChaseStrategy
+  class PathFinder <<utility>> {
+    {static} +shortestPath(maze: Maze, from: Position, to: Position, blocked: Set<Position>): List<Position>
+  }
+}
+
+package "domain / creation  (Builder)" as pkg_creation {
+  class GameSessionBuilder <<Builder>> {
+    -clock: Clock
+    -seedProvider: SeedProvider
+    -randomFactory: RandomSourceFactory
+    -id: String
+    -playerName: String
+    -maze: Maze
+    -level: LevelDefinition
+    -seed: Long
+    -config: GameConfig
+    -built: boolean
+    +withId(id: String): GameSessionBuilder
+    +withPlayerName(n: String): GameSessionBuilder
+    +withMaze(m: Maze): GameSessionBuilder
+    +withLevel(l: LevelDefinition): GameSessionBuilder
+    +withSeed(s: Long): GameSessionBuilder
+    +withConfig(c: GameConfig): GameSessionBuilder
+    +build(): GameSession
+    -placeEnemies(random: RandomSource, required: int): List<Enemy>
+  }
+  class MazeCatalogue {
+    -sources: List<MazeSource>
+    -validator: MazeValidator
+    -mazes: Map<String,Maze>
+    +loadAll(): void
+    +find(id: String): Optional<Maze>
+    +all(): List<Maze>
+  }
+  class MazeValidator {
+    {static} +MIN_SIZE: int = 8
+    {static} +MAX_SIZE: int = 40
+    +validate(def: MazeDefinition): void
+  }
+}
+
+package "domain / port" as pkg_port {
+  interface GameRepository {
+    +save(session: GameSession): void
+    +findById(id: String): Optional<GameSession>
+    +replace(session: GameSession): boolean
+    +deleteById(id: String): Optional<GameSession>
+  }
+  interface MazeSource <<Adapter target>> {
+    +sourceName(): String
+    +load(): MazeDefinition
+  }
+  interface RandomSource {
+    +nextDouble(): double
+    +nextInt(bound: int): int
+  }
+  interface RandomSourceFactory {
+    +create(seed: long): RandomSource
+  }
+  interface SeedProvider {
+    +nextSeed(): long
+  }
+}
+
+package "infrastructure" as pkg_infra {
+  class GameRegistry <<Singleton>> {
+    -{static} instance: GameRegistry
+    -mazeCatalogue: MazeCatalogue
+    -sessions: ConcurrentHashMap<String,GameSession>
+    -GameRegistry()
+    {static} +getInstance(): GameRegistry
+    +mazeCatalogue(): MazeCatalogue
+  }
+  class JsonMazeAdapter <<Adapter>> {
+    -resource: String
+    -file: EditorMazeFile
+    -{static} MAPPER: ObjectMapper
+  }
+  class LegacyTextMazeAdapter <<Adapter>> {
+    -reader: LegacyMazeTextReader
+    -resource: String
+  }
+  class LegacyMazeTextReader <<Adaptee>> {
+    +read(reader: Reader): LegacyMaze
+    +parse(text: String): LegacyMaze
+  }
+  class EditorMazeFile <<record, Adaptee>> {
+    +mazeId, title: String
+    +cols, rows: int
+    +grid: List<String>
+    +portals: List<Portal>
+  }
+  class SeededRandomSource
+  class SeededRandomSourceFactory
+  class ClockSeedProvider
+}
+
+
+' ===================== api =====================
+GameController --> "1" GameFacade
+LevelController --> "1" GameFacade
+MazeController --> "1" GameFacade
+GameController ..> GameStateResponse : <<create>>
+GameController ..> GameMoveResponse : <<create>>
+GameController ..> GameHudResponse : <<create>>
+LevelController ..> LevelSummaryResponse : <<create>>
+MazeController ..> MazeSummaryResponse : <<create>>
+GameMoveResponse *-- "1" GameStateResponse
+
+' ===================== facade =====================
+GameFacade --> "1" MazeCatalogue
+GameFacade --> "1" LevelRegistry
+GameFacade --> "1" GameRepository
+GameFacade --> "1" GameEngine
+GameFacade --> "1" EventPublisher
+GameFacade --> "1" HudProjector
+GameFacade ..> GameSessionBuilder : <<create>> via Supplier
+GameFacade ..> GameSession
+GameFacade ..> TurnResult
+GameFacade ..> GameDeleted : <<create>>
+GameFacade ..> GameStateView : <<create>>
+GameFacade ..> GameMoveView : <<create>>
+GameFacade ..> GameHudView : <<create>>
+GameFacade ..> GameEventView : <<create>>
+GameMoveView *-- "1" GameStateView
+GameMoveView *-- "0..*" GameEventView
+
+' ===================== model =====================
+GameSession *-- "1" Hero
+GameSession o-- "0..*" Enemy
+GameSession *-- "0..*" Gem
+GameSession --> "1" Maze
+GameSession --> "1" GameSetup
+GameSession --> "1" GameConfig
+GameSession --> "1" RandomSource
+GameSession --> "1" GameStatus
+Enemy --> "1" EnemyMovementStrategy
+Enemy --> "1" Position
+Hero --> "1" Position
+Gem --> "1" Position
+Maze --> "1..*" CellType
+Maze ..> MazeDefinition
+MovementContext --> "1" Maze
+MovementContext --> "1" RandomSource
+EnemyMovementStrategy ..> MovementContext
+RandomWalkStrategy ..|> EnemyMovementStrategy
+GreedyChaseStrategy ..|> EnemyMovementStrategy
+ShortestPathChaseStrategy ..|> EnemyMovementStrategy
+ShortestPathChaseStrategy ..> PathFinder
+PathFinder ..> Maze
+
+' ===================== engine =====================
+GameEngine --> "1" CellEffectRegistry
+GameEngine --> "1" GemSpawner
+GameEngine --> "1" CollisionResolver
+GameEngine --> "1" EventPublisher
+GameEngine ..> GameSession
+GameEngine ..> TurnResult : <<create>>
+GameEngine ..> MovementContext : <<create>>
+CellEffectRegistry o-- "0..*" CellEffect
+CellEffectRegistry ..> WellEffect : <<create>>
+CellEffectRegistry ..> LoopholeEffect : <<create>>
+CellEffectRegistry ..> ExitEffect : <<create>>
+WellEffect ..|> CellEffect
+LoopholeEffect ..|> CellEffect
+ExitEffect ..|> CellEffect
+ProbabilisticGemSpawner ..|> GemSpawner
+ProbabilisticGemSpawner ..> GemSpawned : <<create>>
+ProbabilisticGemSpawner ..> Gem : <<create>>
+WellEffect ..> LifeLoss
+CollisionResolver ..> LifeLoss
+LifeLoss ..> LifeLost : <<create>>
+LifeLoss ..> Hero
+LoopholeEffect ..> TeleportedThroughLoophole : <<create>>
+ExitEffect ..> GameStatus
+TurnResult --> "0..*" DomainEvent
+
+' ===================== events / observer =====================
+SimpleEventBus ..|> EventPublisher
+SimpleEventBus o-- "0..*" GameObserver
+HudProjector ..|> GameObserver
+HudProjector *-- "0..*" Projection
+HudProjector ..> DomainEvent
+HudProjector ..> Maze : lookup (Function)
+GameStarted ..|> DomainEvent
+HeroMoved ..|> DomainEvent
+TeleportedThroughLoophole ..|> DomainEvent
+LifeLost ..|> DomainEvent
+GemCollected ..|> DomainEvent
+GemSpawned ..|> DomainEvent
+GameEnded ..|> DomainEvent
+GameDeleted ..|> DomainEvent
+GameEnded --> "1" Score
+
+' ===================== strategy / levels =====================
+AbstractLevel ..|> LevelDefinition
+EasyLevel --|> AbstractLevel
+MediumLevel --|> AbstractLevel
+HardLevel --|> AbstractLevel
+LevelDefinition ..> EnemyMovementStrategy : <<factory method>>
+EasyLevel ..> RandomWalkStrategy : <<create>>
+MediumLevel ..> GreedyChaseStrategy : <<create>>
+HardLevel ..> ShortestPathChaseStrategy : <<create>>
+LevelRegistry o-- "1..*" LevelDefinition
+
+' ===================== creation =====================
+GameSessionBuilder --> "1" Clock
+GameSessionBuilder --> "1" SeedProvider
+GameSessionBuilder --> "1" RandomSourceFactory
+GameSessionBuilder ..> GameSession : <<create>>
+GameSessionBuilder ..> GameSetup : <<create>>
+GameSessionBuilder ..> Enemy : <<create>>
+GameSessionBuilder ..> LevelDefinition : createStrategy()
+MazeCatalogue o-- "1..*" MazeSource
+MazeCatalogue --> "1" MazeValidator
+MazeValidator ..> MazeDefinition
+MazeSource ..> MazeDefinition
+
+' ===================== infrastructure =====================
+GameRegistry ..|> GameRepository
+GameRegistry *-- "1" MazeCatalogue
+GameRegistry o-- "0..*" GameSession
+GameRegistry --> "0..1" GameRegistry : instance
+JsonMazeAdapter ..|> MazeSource
+LegacyTextMazeAdapter ..|> MazeSource
+JsonMazeAdapter --> "0..1" EditorMazeFile
+LegacyTextMazeAdapter --> "1" LegacyMazeTextReader
+SeededRandomSource ..|> RandomSource
+SeededRandomSourceFactory ..|> RandomSourceFactory
+SeededRandomSourceFactory ..> SeededRandomSource : <<create>>
+ClockSeedProvider ..|> SeedProvider
+
+
+note right of GameFacade
+  Plain class (no Spring stereotype); instantiated by
+  MazeCatalogueConfiguration.gameFacade(...).
+  Controllers depend only on the facade and DTOs.
+end note
+
+note bottom of GameEngine
+  Verified order inside play():
+  validate move -> incrementTurn -> hero.moveTo -> HeroMoved
+  -> applyHeroEffects (cell effect, contact, gem pickup)
+  -> if !finished: moveEnemies + resolveContact
+  -> if !finished: trySpawn
+  -> if finished: markEnded + GameEnded
+  -> publish ALL collected events (after state changes)
+end note
+
+note bottom of GameRegistry
+  Implements GameRepository directly (no separate repository
+  wrapper). Also owns the MazeCatalogue with hard-coded
+  JsonMazeAdapter("mazes/maze-01.json") and
+  LegacyTextMazeAdapter("mazes/maze-02.txt").
+end note
+note as OMIT
+  <b>Diagram scope notes</b>
+  - Spring @Configuration classes (GameEngineConfiguration, LevelConfiguration,
+    MazeCatalogueConfiguration, RandomnessConfiguration) are omitted here; they only
+    instantiate and wire the beans shown (see component diagram / report).
+  - ApiExceptionHandler maps InvalidRequestException (400), ResourceNotFoundException (404),
+    ConflictException (409) and HttpMessageNotReadableException (400) to ProblemDetail.
+  - Exceptions thrown: GameEngine -> IllegalMoveException, GameFinishedException;
+    Maze/MazeValidator -> InvalidMazeException; MazeCatalogue -> MazeLoadException.
+  - Controllers map *View records to *Response DTOs (static toResponse methods).
+  - GameEngine creates HeroMoved, GemCollected, GameStarted, GameEnded;
+    LifeLoss -> LifeLost; LoopholeEffect -> TeleportedThroughLoophole;
+    ProbabilisticGemSpawner -> GemSpawned; GameFacade -> GameDeleted.
+  - Accessors of records and trivial getters are not listed.
+end note
+@enduml

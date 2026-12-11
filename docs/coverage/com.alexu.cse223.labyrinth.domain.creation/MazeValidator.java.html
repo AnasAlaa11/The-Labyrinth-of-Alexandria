@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MazeValidator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.creation</a> &gt; <span class="el_source">MazeValidator.java</span></div><h1>MazeValidator.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.creation;
+
+import com.alexu.cse223.labyrinth.domain.model.CellType;
+import com.alexu.cse223.labyrinth.domain.model.InvalidMazeException;
+import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.model.MazeDefinition;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Checks a maze definition before it is accepted into the catalogue: size 8 to 40 on both sides, a
+ * well-formed structure (see {@link Maze#of}) and every EXIT reachable from the ENTRANCE.
+ * Reachability is a breadth-first search where WALL and WELL block the way (a well would cost a life, so an exit
+ * behind one is not really reachable) and a LOOPHOLE also leads to its partner (decision D-17).
+ */
+<span class="fc" id="L20">public final class MazeValidator {</span>
+
+    /** Smallest allowed width and height. */
+    public static final int MIN_SIZE = 8;
+    /** Largest allowed width and height. */
+    public static final int MAX_SIZE = 40;
+
+    /**
+     * Validates a definition.
+     *
+     * @param def the raw maze data
+     * @throws InvalidMazeException if the size is out of range, the structure is wrong (see {@link Maze#of}),
+     *                              or some exit cannot be reached from the entrance
+     */
+    public void validate(MazeDefinition def) {
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        if (def == null) {</span>
+<span class="fc" id="L36">            throw new InvalidMazeException(&quot;maze definition is missing&quot;);</span>
+        }
+<span class="fc" id="L38">        CellType[][] cells = def.cells();</span>
+<span class="fc bfc" id="L39" title="All 6 branches covered.">        if (cells == null || cells.length == 0 || cells[0] == null) {</span>
+<span class="fc" id="L40">            throw new InvalidMazeException(&quot;maze has no cells&quot;);</span>
+        }
+<span class="fc" id="L42">        Map&lt;Position, Position&gt; loopholePairs = def.loopholePairs();</span>
+<span class="pc bpc" id="L43" title="1 of 2 branches missed.">        if (loopholePairs != null) {</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">            for (Map.Entry&lt;Position, Position&gt; pair : loopholePairs.entrySet()) {</span>
+<span class="pc bpc" id="L45" title="1 of 4 branches missed.">                if (pair.getKey() == null || pair.getValue() == null) {</span>
+<span class="fc" id="L46">                    throw new InvalidMazeException(&quot;a loophole pair is missing one of its endpoints&quot;);</span>
+                }
+<span class="fc" id="L48">            }</span>
+        }
+<span class="fc" id="L50">        int h = cells.length;</span>
+<span class="fc" id="L51">        int w = cells[0].length;</span>
+<span class="fc bfc" id="L52" title="All 8 branches covered.">        if (w &lt; MIN_SIZE || w &gt; MAX_SIZE || h &lt; MIN_SIZE || h &gt; MAX_SIZE) {</span>
+<span class="fc" id="L53">            throw new InvalidMazeException(&quot;maze size &quot; + w + &quot;x&quot; + h + &quot; is outside &quot; + MIN_SIZE + &quot;..&quot; + MAX_SIZE);</span>
+        }
+<span class="fc" id="L55">        Maze maze = Maze.of(def);</span>
+<span class="fc" id="L56">        Set&lt;Position&gt; reached = reachableFromEntrance(maze);</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        for (Position exit : maze.exits()) {</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">            if (!reached.contains(exit)) {</span>
+<span class="fc" id="L59">                throw new InvalidMazeException(&quot;exit &quot; + exit + &quot; cannot be reached from the entrance&quot;);</span>
+            }
+<span class="fc" id="L61">        }</span>
+<span class="fc" id="L62">    }</span>
+
+    private Set&lt;Position&gt; reachableFromEntrance(Maze maze) {
+<span class="fc" id="L65">        Set&lt;Position&gt; seen = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L66">        Deque&lt;Position&gt; queue = new ArrayDeque&lt;&gt;();</span>
+<span class="fc" id="L67">        seen.add(maze.entrance());</span>
+<span class="fc" id="L68">        queue.add(maze.entrance());</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        while (!queue.isEmpty()) {</span>
+<span class="fc" id="L70">            Position p = queue.poll();</span>
+<span class="fc" id="L71">            maze.partnerOf(p).ifPresent(partner -&gt; {</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">                if (seen.add(partner)) {</span>
+<span class="fc" id="L73">                    queue.add(partner);</span>
+                }
+<span class="fc" id="L75">            });</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">            for (Position n : maze.neighbors(p)) {</span>
+<span class="fc" id="L77">                CellType t = maze.typeAt(n);</span>
+<span class="fc bfc" id="L78" title="All 6 branches covered.">                if (t != CellType.WALL &amp;&amp; t != CellType.WELL &amp;&amp; seen.add(n)) {</span>
+<span class="fc" id="L79">                    queue.add(n);</span>
+                }
+<span class="fc" id="L81">            }</span>
+<span class="fc" id="L82">        }</span>
+<span class="fc" id="L83">        return seen;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

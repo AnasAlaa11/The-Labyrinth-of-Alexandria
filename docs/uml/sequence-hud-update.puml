@@ -1,0 +1,98 @@
+@startuml sequence-hud-update
+title Sequence - HUD Update After Events (internal Observer push + HTTP pull by Angular)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam maxMessageSize 220
+autonumber
+
+participant "GameComponent" as Game
+participant "GameApiService" as Api
+participant "GameStateService" as State
+participant "HudComponent" as HudUi
+participant "CompassComponent" as Compass
+participant "GameInfoComponent" as Info
+participant "GameController" as Ctl <<REST>>
+participant "GameFacade" as Facade
+participant "GameEngine" as Engine
+participant "SimpleEventBus\n(EventPublisher)" as Bus
+participant "HudProjector\n(GameObserver)" as Hud
+participant "GameRegistry\n(GameRepository)" as Repo
+participant "GameSession" as Session
+
+== A. Backend: Observer mechanism (synchronous, same JVM thread as the HTTP request) ==
+note over Engine, Bus
+  Composition root (MazeCatalogueConfiguration.hudProjector):
+  projector = new HudProjector(mazeId -> mazeCatalogue.find(mazeId)...);
+  eventPublisher.subscribe(projector)   -> SimpleEventBus.observers.addIfAbsent
+end note
+Engine -> Bus : publish(GameStarted)   [GameEngine.start: new game or restart]
+Engine -> Bus : publish(HeroMoved / TeleportedThroughLoophole / LifeLost /\nGemCollected / GemSpawned / GameEnded)   [GameEngine.play, after the turn is resolved]
+Facade -> Bus : publish(GameDeleted)   [GameFacade.deleteGame]
+loop for each registered GameObserver (CopyOnWriteArrayList)
+  Bus -> Hud : onEvent(event)
+  note right of Bus: RuntimeException from an observer is caught and logged\n(System.Logger WARNING); other observers still run
+end
+alt GameStarted
+  Hud -> Hud : projections.put(gameId, new Projection(playerName, levelId, "IN_PROGRESS",\nlives, hero position, bearing(maze, hero), gems = 0, turns, mazeId))
+else GameDeleted
+  Hud -> Hud : projections.remove(gameId)
+else any other event
+  Hud -> Hud : projections.computeIfPresent(gameId, apply)
+  note right of Hud
+    HeroMoved / TeleportedThroughLoophole -> new position + recomputed bearing, turns = event turn
+    LifeLost -> respawn position + bearing, lives = livesRemaining
+    GemCollected -> lives = livesRemaining, gems = gemsCollected, turns
+    GameEnded -> status = result (WON/LOST), turns
+    GemSpawned / unknown -> unchanged
+  end note
+end
+note over Hud
+  bearing(): BFS over safe hero-walkable cells; wells are excluded and loophole pairs follow the partner
+  returning NORTH/SOUTH/EAST/WEST for the first step toward the nearest exit,
+  or "ARRIVED" when the position is an exit.
+end note
+
+== B. Delivery to Angular: plain HTTP GET (no WebSocket / SSE / timer) ==
+note over Game
+  Fetch triggers in GameComponent: ngOnInit (loadHudProjection), after each successful move,
+  after restart, and in refreshAuthoritativeState() after a 409. Never on a timer.
+end note
+Game -> Api : getHud(gameId)
+Api -> Ctl : GET /api/games/{id}/hud
+Ctl -> Facade : getHud(id)
+Facade -> Repo : findById(id)  [findGame]
+Repo --> Facade : GameSession
+opt unknown id
+  Facade --> Ctl : throw ResourceNotFoundException (404)
+end
+Facade -> Hud : find(id) : Optional<Projection>
+Hud --> Facade : Projection
+opt projection missing
+  Facade --> Ctl : throw IllegalStateException
+  Ctl -> Ctl : ApiExceptionHandler.handleUnexpected logs cause
+  Ctl --> Api : 500 ProblemDetail with generic detail (no stack trace in response)
+end
+Facade -> Session : score(clock.instant())
+Session --> Facade : Score(gemsCollected, turns, livesRemaining, elapsed)
+Facade --> Ctl : GameHudView(projection fields + ScoreView)
+Ctl -> Ctl : new GameHudResponse(..., ScoreResponse, PositionResponse)
+Ctl --> Api : 200 OK JSON
+Api --> Game : Observable<GameHudModel>
+alt success
+  Game -> State : setHud(hud)   -> hud$ emits
+else error
+  Game -> Game : hudMessage = describeApiError(...)  (turn result stays applied)
+end
+
+== C. Rendering ==
+State --> Game : hud$ (async pipe in game.component.html)
+Game -> HudUi : [state]="state$ | async"  [hud]="hud$ | async"  [events]="events$ | async"
+HudUi -> Compass : [bearing]="hud?.bearing ?? null"   (NORTH/SOUTH/EAST/WEST -> rotation; ARRIVED -> mark; null -> '?')
+HudUi -> Info : [state]="state"  [hud]="hud"
+note over HudUi, Info
+  When the event projection is available, LivesComponent reads hud.lives and GameInfoComponent reads
+  hud.position, hud.turns, hud.gems and hud.levelId; the status pill reads hud.status.
+  State values are a temporary fallback while the projection request is pending or unavailable.
+  "Latest server event" is the last event returned by the move response.
+end note
+@enduml

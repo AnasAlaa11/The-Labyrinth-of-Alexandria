@@ -1,8 +1,8 @@
 <section class="hud-panel" aria-label="Expedition HUD">
   <div class="hud-topline">
     <span class="hud-kicker">LIVE EXPEDITION DATA</span>
-    <span class="status-pill" [class.status-pill--won]="state.status === 'WON'"
-      [class.status-pill--lost]="state.status === 'LOST'">
+    <span class="status-pill" [class.status-pill--won]="currentStatus === 'WON'"
+      [class.status-pill--lost]="currentStatus === 'LOST'">
       <span class="status-indicator"></span>{{ statusLabel }}
     </span>
   </div>
@@ -10,7 +10,7 @@
   <div class="hud-main">
     <div class="lives-block">
       <span class="hud-section-label">SURVIVAL</span>
-      <app-lives [lives]="state.hero.lives" />
+      <app-lives [lives]="hud?.lives ?? state.hero.lives" />
     </div>
     <div class="compass-block">
       <span class="hud-section-label">EXIT BEARING</span>
@@ -24,5 +24,5 @@
     </div>
   </div>
 
-  <app-game-info [state]="state" [levelId]="hud?.levelId ?? null" />
+    <app-game-info [state]="state" [hud]="hud" />
 </section>

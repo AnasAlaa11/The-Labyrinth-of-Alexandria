@@ -1,0 +1,130 @@
+@startuml sequence-start-game
+title Sequence - Start Game (as implemented)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam maxMessageSize 220
+autonumber
+
+actor Player
+participant "SetupComponent" as Setup
+participant "GameApiService" as Api
+participant "GameStateService" as State
+participant "Router" as Router
+participant "GameController" as Ctl <<REST>>
+participant "GameFacade" as Facade
+participant "MazeCatalogue" as Catalogue
+participant "LevelRegistry" as Levels
+participant "sessionBuilderSupplier" as Supplier <<Supplier<GameSessionBuilder>>>
+participant "GameSessionBuilder" as Builder
+participant "ClockSeedProvider" as Seed
+participant "SeededRandomSourceFactory" as RandFactory
+participant "LevelDefinition\n(Easy/Medium/Hard)" as Level
+participant "GameSession" as Session
+participant "GameRegistry\n(GameRepository)" as Repo
+participant "GameEngine" as Engine
+participant "SimpleEventBus\n(EventPublisher)" as Bus
+participant "HudProjector\n(GameObserver)" as Hud
+participant "GameComponent" as Game
+
+== Prelude: setup page load (ngOnInit) ==
+Setup -> State : clearGame()
+Setup -> Api : listMazes()  /  listLevels()
+Api -> Ctl : GET /api/mazes  and  GET /api/levels\n(MazeController / LevelController -> GameFacade.listMazes() / listLevels())
+note right: Responses fill the maze and level <select> lists.\n"canStart" stays false until both catalogues have loaded.
+
+== Start request ==
+Player -> Setup : fill name, maze, level, optional seed;\nsubmit form (ngSubmit)
+activate Setup
+Setup -> Setup : startGame()\nvalidate form; parse seed with /^-?\\d+$/ + isSafeInteger;\nbuild StartGameRequest{playerName.trim(), mazeId, level, seed?}
+alt form invalid or seed malformed
+  Setup --> Player : field error shown (no HTTP call)
+else valid
+  Setup -> Api : startGame(request)
+  activate Api
+  Api -> Ctl : POST /api/games  (body: StartGameRequest JSON)\nvia HttpClient, dev proxy /api -> :8080
+  activate Ctl
+  Ctl -> Facade : startGame(playerName, mazeId, level, seed)
+  activate Facade
+  Facade -> Facade : requireText(playerName), requireText(mazeId), requireText(level)
+  opt any value null/blank
+    Facade --> Ctl : throw InvalidRequestException (-> 400 via ApiExceptionHandler)
+  end
+
+  == Maze selection and level lookup ==
+  Facade -> Catalogue : find(mazeId) : Optional<Maze>
+  Catalogue --> Facade : Maze
+  Facade -> Levels : find(levelId) : Optional<LevelDefinition>
+  Levels --> Facade : LevelDefinition
+  opt maze or level absent
+    Facade --> Ctl : throw ResourceNotFoundException (-> 404)
+  end
+
+  == Game creation (Builder + Factory Method) ==
+  Facade -> Facade : id = UUID.randomUUID().toString()
+  Facade -> Supplier : get()
+  Supplier --> Facade : new GameSessionBuilder(clock, seedProvider, randomSourceFactory)
+  Facade -> Builder : withId(id).withPlayerName(..).withMaze(maze).withLevel(level)\n.withSeed(seed).withConfig(gameConfig)
+  Facade -> Builder : build()
+  activate Builder
+  Builder -> Builder : validateRequest()  (enemyCount >= 2)
+  alt seed == null
+    Builder -> Seed : nextSeed()
+    Seed --> Builder : long (clock millis, strictly increasing)
+  else seed supplied
+    note over Builder : actualSeed = request seed
+  end
+  Builder -> RandFactory : create(actualSeed)
+  RandFactory --> Builder : SeededRandomSource
+  Builder -> Builder : new GameSetup(playerName, maze.id(), level.id(), actualSeed)
+  Builder -> Builder : placeEnemies(random, level.enemyCount())\ncandidates = enemy-passable cells except ENTRANCE
+  loop for each of level.enemyCount() enemies
+    Builder -> Builder : random.nextInt(candidates.size()); candidates.remove(index)
+    Builder -> Level : createStrategy()   <<factory method>>
+    Level --> Builder : EnemyMovementStrategy\n(RandomWalk / GreedyChase / ShortestPathChase)
+    Builder -> Builder : new Enemy(index + 1, chosen, strategy)
+  end
+  Builder -> Session : new GameSession(id, setup, maze, enemies, random,\nclock.instant(), config)
+  Session -> Session : hero = new Hero(maze.entrance());\nvalidate enemy cells (in bounds, enemy-passable, not entrance, distinct)
+  Session --> Builder : GameSession
+  Builder --> Facade : GameSession
+  deactivate Builder
+
+  == Session registration ==
+  Facade -> Repo : save(session)   (ConcurrentHashMap.putIfAbsent)
+
+  == Game start event ==
+  Facade -> Engine : start(session)
+  Engine -> Bus : publish(new GameStarted(id, 0, playerName, mazeId, levelId,\nseed, heroPosition, lives, maze.exits()))
+  Bus -> Hud : onEvent(GameStarted)
+  Hud -> Hud : mazeLookup.apply(mazeId); bearing(maze, hero) (BFS to nearest exit);\nprojections.put(gameId, new Projection(...))
+
+  == Response construction ==
+  Facade -> Facade : getGame(id)\nfindGame(id) -> Repo.findById(id);\nbuild GameStateView(HeroView, EnemyView[], gem PositionView[], MazeView tiles)
+  Facade --> Ctl : GameStateView
+  deactivate Facade
+  Ctl -> Ctl : toResponse(game) -> GameStateResponse\nURI.create("/api/games/" + id)
+  Ctl --> Api : 201 Created + Location + GameStateResponse JSON
+  deactivate Ctl
+  Api --> Setup : Observable<GameState>
+  deactivate Api
+
+  alt HTTP error
+    Setup -> Setup : startError = describeApiError(error, ...)
+  else success
+    Setup -> State : setState(state)
+    Setup -> Router : navigate(['/game', state.gameId])
+    Router -> Game : create GameComponent -> ngOnInit()
+    Game -> State : currentState (gameId matches -> loading = false)
+    Game -> Api : getHud(gameId)  [loadHudProjection]
+    Api -> Ctl : GET /api/games/{id}/hud
+    Ctl -> Facade : getHud(id)
+    Facade -> Repo : findById(id)
+    Facade -> Hud : find(id) : Optional<Projection>
+    Facade --> Ctl : GameHudView (score from session.score(clock.instant()))
+    Ctl --> Api : 200 GameHudResponse
+    Api --> Game : GameHudModel
+    Game -> State : setHud(hud)
+  end
+end
+deactivate Setup
+@enduml

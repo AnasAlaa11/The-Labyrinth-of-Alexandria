@@ -1,0 +1,93 @@
+@startuml sequence-life-loss
+title Sequence - Life Loss: (A) entering a well, (B) enemy collision (as implemented)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam maxMessageSize 220
+autonumber
+
+actor Player
+participant "GameComponent" as Game
+participant "GameFacade" as Facade
+participant "GameEngine" as Engine
+participant "CellEffectRegistry" as Reg
+participant "WellEffect" as Well
+participant "CollisionResolver" as Coll
+participant "LifeLoss\n(static utility)" as LL
+participant "GameSession" as Session
+participant "Hero" as Hero
+participant "Maze" as Maze
+participant "SimpleEventBus" as Bus
+participant "HudProjector" as Hud
+participant "GameController" as Ctl <<REST>>
+
+Player -> Game : move  (requestMove -> POST /api/games/{id}/moves)
+Game -> Facade : ... GameController.move -> GameFacade.move(id, direction)
+Facade -> Engine : play(session, direction)
+Engine -> Session : incrementTurn(); hero.moveTo(to); events += HeroMoved
+
+== Trigger detection: three entry points, one shared life-loss routine ==
+alt (A) hero stepped onto a WELL cell   [applyHeroEffects, cell-effect step]
+  Engine -> Reg : effectFor(CellType.WELL)
+  Reg --> Engine : WellEffect
+  Engine -> Well : apply(session, events)
+  Well -> LL : apply(session, LifeLost.WELL = "WELL", events)
+else (B1) hero stepped onto a cell that already holds an enemy   [applyHeroEffects, contact step]
+  Engine -> Coll : resolveContact(session, events)
+  Coll -> Session : enemyAt(hero.position())  => present
+  Coll -> LL : apply(session, LifeLost.ENEMY_CONTACT = "ENEMY_CONTACT", events)
+  Coll --> Engine : true  (applyHeroEffects returns immediately: no gem pickup)
+else (B2) an enemy moved onto the hero   [after moveEnemies(), only if game still in progress]
+  Engine -> Engine : moveEnemies(session)  (each Enemy.chooseNext -> moveTo)
+  Engine -> Coll : resolveContact(session, events)
+  Coll -> Session : enemyAt(hero.position())  => present
+  Coll -> LL : apply(session, "ENEMY_CONTACT", events)
+end
+
+== LifeLoss.apply(session, cause, events)  (identical for A, B1, B2) ==
+LL -> Hero : loseLife()   (if lives > 0: lives--)  => left
+LL -> Maze : entrance()
+LL -> Hero : returnTo(maze.entrance())    [hero repositioned to ENTRANCE]
+LL -> LL : events.add(new LifeLost(gameId, turn, cause, left, entrance))
+alt left == 0
+  LL -> Session : finish(GameStatus.LOST)
+end
+
+== Differences in the surrounding flow ==
+note over Engine, Coll
+  (A) WELL: after the effect, applyHeroEffects continues: if not finished it runs
+  resolveContact at the ENTRANCE cell and then the gem check, then moveEnemies, spawn.
+  (B1) ENEMY CONTACT on hero step: applyHeroEffects stops right after LifeLoss
+  (no gem pickup); enemy phase and spawn still run if the game is not finished.
+  (B2) ENEMY CONTACT after enemy move: gem spawn is attempted next if not finished.
+  The cause string ("WELL" vs "ENEMY_CONTACT") is the only data difference in LifeLost.
+end note
+
+== Game-over check and end-of-turn bookkeeping ==
+alt session.isFinished()  (lives reached 0)
+  Engine -> Session : markEnded(clock.instant())
+  Engine -> Engine : events.add(new GameEnded(id, turn, LOST, session.score(clock.instant())))
+  note right: the enemy phase and gem spawn are skipped for this turn\nwhen the game finished earlier in the turn
+end
+
+== Observer notification (after the whole turn) ==
+loop each event in order
+  Engine -> Bus : publish(event)
+  Bus -> Hud : onEvent(event)
+end
+Hud -> Hud : on LifeLost: withPosition(current, respawn, turn) -> recompute bearing (BFS) from entrance;\nnew Projection(lives = lost.livesRemaining(), ...)
+Hud -> Hud : on GameEnded: status = result.name() ("LOST"), turns = ended.turn()
+Engine --> Facade : TurnResult(events, status)
+
+== Response construction ==
+Facade -> Facade : getGame(id): hero at entrance, hero.lives (reduced), status;\nevents mapped: LifeLost -> {type, turn, data:{cause, livesRemaining, respawn:{x,y}}}
+Facade --> Ctl : GameMoveView
+Ctl --> Game : 200 {state, events}   then   GET /hud for the refreshed bearing
+Game -> Game : applyMoveResponse; LivesComponent shows state.hero.lives;\nstatus LOST -> movement disabled and terminal panel shown
+
+note over Engine
+  Observed in code: a single turn can contain more than one LifeLost, for example a WELL loss
+  (hero returns to ENTRANCE) followed by an enemy moving onto the ENTRANCE cell
+  (ENTRANCE is enemy-passable). Not asserted by any diagram message; derived from reading
+  GameEngine.play and CellType.
+end note
+@enduml

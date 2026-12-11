@@ -13,11 +13,18 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class GameEngineConfiguration {
 
+    /** Creates the synchronous event publisher shared by the engine and its observers. */
     @Bean
     public EventPublisher eventPublisher() {
         return new SimpleEventBus();
     }
 
+    /**
+     * Wires the engine's default effects, gem spawner, collision rule, event publisher and clock.
+     * @param eventPublisher subject that notifies registered domain observers
+     * @param clock time source used when a game ends
+     * @return engine configured with the application's default turn rules
+     */
     @Bean
     public GameEngine gameEngine(EventPublisher eventPublisher, Clock clock) {
         return new GameEngine(

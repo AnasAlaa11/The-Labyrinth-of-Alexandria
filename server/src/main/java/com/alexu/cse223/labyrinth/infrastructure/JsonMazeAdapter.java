@@ -50,11 +50,13 @@ public final class JsonMazeAdapter implements MazeSource {
         this.file = Objects.requireNonNull(file, "file");
     }
 
+    /** {@inheritDoc} */
     @Override
     public String sourceName() {
         return "editor-json:" + resource;
     }
 
+    /** {@inheritDoc} */
     @Override
     public MazeDefinition load() {
         EditorMazeFile f = file != null ? file : readFile();

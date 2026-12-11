@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EditorMazeFile.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.infrastructure</a> &gt; <span class="el_source">EditorMazeFile.java</span></div><h1>EditorMazeFile.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.infrastructure;
+
+import java.util.List;
+
+/**
+ * Adaptee: the shape of a maze file written by the level editor (JSON). It is a plain data holder in the
+ * editor's own vocabulary and knows nothing about the domain. Tiles are one character each:
+ * {@code #} wall, {@code .} floor, {@code S} start, {@code X} exit, {@code O} well, {@code L} loophole.
+ * Coordinates are 0-based. {@link JsonMazeAdapter} translates this into a {@code MazeDefinition}.
+ *
+ * @param mazeId  id the editor gave the maze
+ * @param title   display title
+ * @param cols    number of columns (width)
+ * @param rows    number of rows (height)
+ * @param grid    one string per row, top row first
+ * @param portals the loophole pairs, one entry per pair
+ */
+<span class="fc" id="L18">public record EditorMazeFile(String mazeId, String title, int cols, int rows, List&lt;String&gt; grid,</span>
+                             List&lt;Portal&gt; portals) {
+
+    /**
+     * One loophole pair in the editor file.
+     *
+     * @param fromX column of the first loophole
+     * @param fromY row of the first loophole
+     * @param toX   column of the second loophole
+     * @param toY   row of the second loophole
+     */
+<span class="fc" id="L29">    public record Portal(int fromX, int fromY, int toX, int toY) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
