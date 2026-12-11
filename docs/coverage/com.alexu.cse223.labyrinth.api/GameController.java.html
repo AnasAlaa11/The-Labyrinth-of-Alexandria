@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.api</a> &gt; <span class="el_source">GameController.java</span></div><h1>GameController.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.api;
+
+import com.alexu.cse223.labyrinth.api.dto.GameHudResponse;
+import com.alexu.cse223.labyrinth.api.dto.GameMoveResponse;
+import com.alexu.cse223.labyrinth.api.dto.GameStateResponse;
+import com.alexu.cse223.labyrinth.api.dto.MoveRequest;
+import com.alexu.cse223.labyrinth.api.dto.StartGameRequest;
+import com.alexu.cse223.labyrinth.facade.GameEventView;
+import com.alexu.cse223.labyrinth.facade.GameFacade;
+import com.alexu.cse223.labyrinth.facade.GameHudView;
+import com.alexu.cse223.labyrinth.facade.GameMoveView;
+import com.alexu.cse223.labyrinth.facade.GameStateView;
+import java.net.URI;
+import java.util.List;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping(&quot;/api/games&quot;)
+public class GameController {
+
+    private final GameFacade gameFacade;
+
+    /**
+     * Creates the REST controller with its application-layer entry point.
+     * @param gameFacade facade that owns game operations and domain-to-view mapping
+     */
+<span class="fc" id="L34">    public GameController(GameFacade gameFacade) {</span>
+<span class="fc" id="L35">        this.gameFacade = gameFacade;</span>
+<span class="fc" id="L36">    }</span>
+
+    /**
+     * Starts a game and returns its initial state with a {@code Location} header.
+     * @param request player, maze, level and optional seed values
+     * @return 201 response containing the created game's REST representation
+     * @throws com.alexu.cse223.labyrinth.facade.InvalidRequestException if a required value is blank
+     * @throws com.alexu.cse223.labyrinth.facade.ResourceNotFoundException if the maze or level is unknown
+     */
+    @PostMapping
+    public ResponseEntity&lt;GameStateResponse&gt; createGame(@RequestBody StartGameRequest request) {
+<span class="fc" id="L47">        GameStateView game = gameFacade.startGame(</span>
+<span class="fc" id="L48">                request.playerName(), request.mazeId(), request.resolvedLevel(), request.seed());</span>
+<span class="fc" id="L49">        URI location = URI.create(&quot;/api/games/&quot; + game.id());</span>
+<span class="fc" id="L50">        return ResponseEntity.created(location).body(toResponse(game));</span>
+    }
+
+    /**
+     * Returns the current server-authoritative state of one game.
+     * @param id game identifier from the resource path
+     * @return current maze, hero, enemy, gem, turn and lifecycle state
+     * @throws com.alexu.cse223.labyrinth.facade.ResourceNotFoundException if no game has this identifier
+     */
+    @GetMapping(&quot;/{id}&quot;)
+    public GameStateResponse getGame(@PathVariable String id) {
+<span class="fc" id="L61">        return toResponse(gameFacade.getGame(id));</span>
+    }
+
+    /**
+     * Reads the current HUD view from the application facade and maps it to the REST contract.
+     *
+     * @param id identifier of the game whose HUD is requested
+     * @return the event-fed HUD response including the current level identifier
+     */
+    @GetMapping(&quot;/{id}/hud&quot;)
+    public GameHudResponse getHud(@PathVariable String id) {
+<span class="fc" id="L72">        GameHudView hud = gameFacade.getHud(id);</span>
+<span class="fc" id="L73">        GameHudResponse.ScoreResponse score = new GameHudResponse.ScoreResponse(</span>
+<span class="fc" id="L74">                hud.score().gemsCollected(),</span>
+<span class="fc" id="L75">                hud.score().turns(),</span>
+<span class="fc" id="L76">                hud.score().livesRemaining(),</span>
+<span class="fc" id="L77">                hud.score().elapsedSeconds());</span>
+<span class="fc" id="L78">        GameStateResponse.PositionResponse position = new GameStateResponse.PositionResponse(</span>
+<span class="fc" id="L79">                hud.position().x(), hud.position().y());</span>
+<span class="fc" id="L80">        return new GameHudResponse(</span>
+<span class="fc" id="L81">                hud.gameId(), hud.playerName(), hud.levelId(), hud.status(), hud.lives(), position,</span>
+<span class="fc" id="L82">                hud.bearing(), hud.gems(), hud.turns(), score);</span>
+    }
+
+    /**
+     * Applies one requested turn and returns the resulting state together with emitted events.
+     * @param id game identifier from the resource path
+     * @param request requested movement direction
+     * @return post-turn state and events produced by the accepted move
+     * @throws com.alexu.cse223.labyrinth.facade.InvalidRequestException if the direction or move is invalid
+     * @throws com.alexu.cse223.labyrinth.facade.ResourceNotFoundException if no game has this identifier
+     * @throws com.alexu.cse223.labyrinth.facade.ConflictException if the game is already finished
+     */
+    @PostMapping(&quot;/{id}/moves&quot;)
+    public GameMoveResponse move(
+            @PathVariable String id,
+            @RequestBody MoveRequest request) {
+<span class="fc" id="L98">        GameMoveView moved = gameFacade.move(id, request.direction());</span>
+<span class="fc" id="L99">        return new GameMoveResponse(</span>
+<span class="fc" id="L100">                toResponse(moved.state()),</span>
+<span class="fc" id="L101">                moved.events().stream().map(GameController::toResponse).toList());</span>
+    }
+
+    /**
+     * Rebuilds a game from its original setup while retaining its resource identifier.
+     * @param id game identifier from the resource path
+     * @return newly initialized state at turn zero
+     * @throws com.alexu.cse223.labyrinth.facade.ResourceNotFoundException if no game has this identifier
+     */
+    @PostMapping(&quot;/{id}/restart&quot;)
+    public GameStateResponse restart(@PathVariable String id) {
+<span class="fc" id="L112">        return toResponse(gameFacade.restart(id));</span>
+    }
+
+    /**
+     * Removes a game and returns the REST contract's empty 204 response.
+     * @param id game identifier from the resource path
+     * @return empty response with status 204
+     * @throws com.alexu.cse223.labyrinth.facade.ResourceNotFoundException if no game has this identifier
+     */
+    @DeleteMapping(&quot;/{id}&quot;)
+    public ResponseEntity&lt;Void&gt; deleteGame(@PathVariable String id) {
+<span class="fc" id="L123">        gameFacade.deleteGame(id);</span>
+<span class="fc" id="L124">        return ResponseEntity.noContent().build();</span>
+    }
+
+    private static GameStateResponse toResponse(GameStateView game) {
+<span class="fc" id="L128">        GameStateResponse.HeroResponse hero = new GameStateResponse.HeroResponse(</span>
+<span class="fc" id="L129">                game.hero().x(), game.hero().y(), game.hero().lives(), game.hero().gemsCollected());</span>
+<span class="fc" id="L130">        List&lt;GameStateResponse.EnemyResponse&gt; enemies = game.enemies().stream()</span>
+<span class="fc" id="L131">                .map(enemy -&gt; new GameStateResponse.EnemyResponse(</span>
+<span class="fc" id="L132">                        enemy.id(),</span>
+                        new GameStateResponse.PositionResponse(
+<span class="fc" id="L134">                                enemy.position().x(), enemy.position().y())))</span>
+<span class="fc" id="L135">                .toList();</span>
+<span class="fc" id="L136">        List&lt;GameStateResponse.PositionResponse&gt; gems = game.gems().stream()</span>
+<span class="pc" id="L137">                .map(position -&gt; new GameStateResponse.PositionResponse(position.x(), position.y()))</span>
+<span class="fc" id="L138">                .toList();</span>
+<span class="fc" id="L139">        List&lt;List&lt;String&gt;&gt; tiles = game.maze().tiles().stream()</span>
+<span class="fc" id="L140">                .map(List::copyOf)</span>
+<span class="fc" id="L141">                .toList();</span>
+<span class="fc" id="L142">        GameStateResponse.MazeResponse maze = new GameStateResponse.MazeResponse(</span>
+<span class="fc" id="L143">                game.maze().id(), game.maze().name(), game.maze().width(), game.maze().height(), tiles);</span>
+<span class="fc" id="L144">        return new GameStateResponse(</span>
+<span class="fc" id="L145">                game.id(), game.playerName(), game.levelId(), game.seed(), game.status(), game.turn(),</span>
+                hero, enemies, gems, maze);
+    }
+
+    private static GameMoveResponse.GameEventResponse toResponse(GameEventView event) {
+<span class="fc" id="L150">        return new GameMoveResponse.GameEventResponse(event.type(), event.turn(), event.data());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

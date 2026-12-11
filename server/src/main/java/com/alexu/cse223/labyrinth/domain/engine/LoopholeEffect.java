@@ -14,11 +14,13 @@ import java.util.List;
  */
 public final class LoopholeEffect implements CellEffect {
 
+    /** {@inheritDoc} */
     @Override
     public CellType appliesTo() {
         return CellType.LOOPHOLE;
     }
 
+    /** {@inheritDoc} */
     @Override
     public void apply(GameSession session, List<DomainEvent> events) {
         Position from = session.hero().position();

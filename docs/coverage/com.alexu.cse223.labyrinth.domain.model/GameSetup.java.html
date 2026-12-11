@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameSetup.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.model</a> &gt; <span class="el_source">GameSetup.java</span></div><h1>GameSetup.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.model;
+
+import java.util.Objects;
+
+/**
+ * The choices that define a game and make it replayable.
+ *
+ * @param playerName display name of the player
+ * @param mazeId     id of the maze in the catalogue
+ * @param levelId    id of the difficulty level (decides how enemies move)
+ * @param seed       seed of the random source; the same seed replays the same game
+ */
+public record GameSetup(String playerName, String mazeId, String levelId, long seed) {
+
+    /**
+     * Creates the immutable choices for one game. The supplied seed must be the actual seed used to create
+     * that session's random stream, including when the original request omitted a seed.
+     *
+     * @param playerName the player's non-blank display name
+     * @param mazeId the selected maze identifier
+     * @param levelId the selected level identifier
+     * @param seed the resolved random seed
+     * @throws NullPointerException if any identifier is {@code null}
+     * @throws IllegalArgumentException if any identifier is blank
+     */
+<span class="fc" id="L26">    public GameSetup {</span>
+<span class="fc" id="L27">        requireText(playerName, &quot;playerName&quot;);</span>
+<span class="fc" id="L28">        requireText(mazeId, &quot;mazeId&quot;);</span>
+<span class="fc" id="L29">        requireText(levelId, &quot;levelId&quot;);</span>
+<span class="fc" id="L30">    }</span>
+
+    private static void requireText(String value, String name) {
+<span class="fc" id="L33">        Objects.requireNonNull(value, name);</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        if (value.isBlank()) {</span>
+<span class="fc" id="L35">            throw new IllegalArgumentException(name + &quot; must not be blank&quot;);</span>
+        }
+<span class="fc" id="L37">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

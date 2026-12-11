@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LoopholeEffect.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.engine</a> &gt; <span class="el_source">LoopholeEffect.java</span></div><h1>LoopholeEffect.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.engine;
+
+import com.alexu.cse223.labyrinth.domain.events.DomainEvent;
+import com.alexu.cse223.labyrinth.domain.events.TeleportedThroughLoophole;
+import com.alexu.cse223.labyrinth.domain.model.CellType;
+import com.alexu.cse223.labyrinth.domain.model.GameSession;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import java.util.List;
+
+/**
+ * A loophole moves the hero to its partner without losing a life. The partner's effect is NOT applied: effects
+ * run once per hero move, on the cell stepped on, so arriving never re-triggers the pair (decision D-16).
+ * Stepping onto the loophole again from a neighbouring cell triggers it again.
+ */
+<span class="fc" id="L15">public final class LoopholeEffect implements CellEffect {</span>
+
+    /** {@inheritDoc} */
+    @Override
+    public CellType appliesTo() {
+<span class="fc" id="L20">        return CellType.LOOPHOLE;</span>
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void apply(GameSession session, List&lt;DomainEvent&gt; events) {
+<span class="fc" id="L26">        Position from = session.hero().position();</span>
+<span class="fc" id="L27">        session.maze().partnerOf(from).ifPresent(to -&gt; {</span>
+<span class="fc" id="L28">            session.hero().moveTo(to);</span>
+<span class="fc" id="L29">            events.add(new TeleportedThroughLoophole(session.id(), session.turn(), from, to));</span>
+<span class="fc" id="L30">        });</span>
+<span class="fc" id="L31">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

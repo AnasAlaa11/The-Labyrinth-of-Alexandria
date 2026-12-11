@@ -18,16 +18,31 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class MazeCatalogueConfiguration {
 
+    /**
+     * Exposes the explicit process-wide registry as a Spring bean.
+     * @return singleton holding live sessions and the loaded maze catalogue
+     */
     @Bean
     public GameRegistry gameRegistry() {
         return GameRegistry.getInstance();
     }
 
+    /**
+     * Exposes the immutable catalogue owned by the process-wide registry.
+     * @param gameRegistry registry initialized with the shipped maze sources
+     * @return catalogue used by the facade and HUD projector
+     */
     @Bean
     public MazeCatalogue mazeCatalogue(GameRegistry gameRegistry) {
         return gameRegistry.mazeCatalogue();
     }
 
+    /**
+     * Creates and subscribes the event-fed HUD projection observer.
+     * @param mazeCatalogue validated topology used for compass calculations
+     * @param eventPublisher subject that delivers domain events
+     * @return observer that maintains a projection for each live game
+     */
     @Bean
     public HudProjector hudProjector(
             MazeCatalogue mazeCatalogue,
@@ -38,6 +53,19 @@ public class MazeCatalogueConfiguration {
         return projector;
     }
 
+    /**
+     * Wires the REST-facing facade to the domain, repository and event projection.
+     * @param mazeCatalogue loaded maze catalogue
+     * @param levelRegistry selectable difficulty definitions
+     * @param gameRepository live game storage
+     * @param sessionBuilderSupplier supplier of fresh one-use session builders
+     * @param gameConfig configured gem-spawn rules
+     * @param gameEngine turn engine
+     * @param clock time source for score snapshots
+     * @param eventPublisher publisher used for lifecycle events
+     * @param hudProjector observer-maintained HUD projection
+     * @return application facade used by REST controllers
+     */
     @Bean
     public GameFacade gameFacade(
             MazeCatalogue mazeCatalogue,

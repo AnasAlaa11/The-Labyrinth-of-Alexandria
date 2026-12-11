@@ -30,6 +30,10 @@ public final class HudProjector implements GameObserver {
     private final Function<String, Maze> mazeLookup;
     private final ConcurrentHashMap<String, Projection> projections = new ConcurrentHashMap<>();
 
+    /**
+     * Creates an observer that resolves maze topology when computing compass updates.
+     * @param mazeLookup lookup from maze id to its validated maze
+     */
     public HudProjector(Function<String, Maze> mazeLookup) {
         this.mazeLookup = Objects.requireNonNull(mazeLookup, "mazeLookup");
     }
@@ -62,6 +66,11 @@ public final class HudProjector implements GameObserver {
         }
     }
 
+    /**
+     * Finds the latest event-derived projection for a live game.
+     * @param gameId identifier of the game to inspect
+     * @return current projection, or empty if no start event was processed or the game was deleted
+     */
     public Optional<Projection> find(String gameId) {
         return Optional.ofNullable(gameId == null ? null : projections.get(gameId));
     }

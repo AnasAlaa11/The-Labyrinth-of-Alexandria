@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameEngineConfiguration.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.config</a> &gt; <span class="el_source">GameEngineConfiguration.java</span></div><h1>GameEngineConfiguration.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.config;
+
+import com.alexu.cse223.labyrinth.domain.engine.CellEffectRegistry;
+import com.alexu.cse223.labyrinth.domain.engine.CollisionResolver;
+import com.alexu.cse223.labyrinth.domain.engine.GameEngine;
+import com.alexu.cse223.labyrinth.domain.engine.ProbabilisticGemSpawner;
+import com.alexu.cse223.labyrinth.domain.events.EventPublisher;
+import com.alexu.cse223.labyrinth.domain.events.SimpleEventBus;
+import java.time.Clock;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration(proxyBeanMethods = false)
+<span class="fc" id="L14">public class GameEngineConfiguration {</span>
+
+    /** Creates the synchronous event publisher shared by the engine and its observers. */
+    @Bean
+    public EventPublisher eventPublisher() {
+<span class="fc" id="L19">        return new SimpleEventBus();</span>
+    }
+
+    /**
+     * Wires the engine's default effects, gem spawner, collision rule, event publisher and clock.
+     * @param eventPublisher subject that notifies registered domain observers
+     * @param clock time source used when a game ends
+     * @return engine configured with the application's default turn rules
+     */
+    @Bean
+    public GameEngine gameEngine(EventPublisher eventPublisher, Clock clock) {
+<span class="fc" id="L30">        return new GameEngine(</span>
+<span class="fc" id="L31">                CellEffectRegistry.withDefaults(),</span>
+                new ProbabilisticGemSpawner(),
+                new CollisionResolver(),
+                eventPublisher,
+                clock);
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

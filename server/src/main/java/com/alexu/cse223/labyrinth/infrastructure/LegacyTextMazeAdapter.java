@@ -43,11 +43,13 @@ public final class LegacyTextMazeAdapter implements MazeSource {
         this.resource = resource;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String sourceName() {
         return "legacy-text:" + resource;
     }
 
+    /** {@inheritDoc} */
     @Override
     public MazeDefinition load() {
         try (InputStream in = LegacyTextMazeAdapter.class.getClassLoader().getResourceAsStream(resource)) {

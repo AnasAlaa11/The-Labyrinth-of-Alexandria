@@ -52,6 +52,7 @@ public final class GameRegistry implements GameRepository {
         return mazeCatalogue;
     }
 
+    /** {@inheritDoc} */
     @Override
     public void save(GameSession session) {
         Objects.requireNonNull(session, "session");
@@ -61,17 +62,20 @@ public final class GameRegistry implements GameRepository {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public Optional<GameSession> findById(String id) {
         return Optional.ofNullable(id == null ? null : sessions.get(id));
     }
 
+    /** {@inheritDoc} */
     @Override
     public boolean replace(GameSession session) {
         Objects.requireNonNull(session, "session");
         return sessions.replace(session.id(), session) != null;
     }
 
+    /** {@inheritDoc} */
     @Override
     public Optional<GameSession> deleteById(String id) {
         return Optional.ofNullable(id == null ? null : sessions.remove(id));

@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Maze.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.model</a> &gt; <span class="el_source">Maze.java</span></div><h1>Maze.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.model;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * An immutable rectangular maze. It is shared between games: everything that changes during a game
+ * (hero, enemies, gems) lives in {@link GameSession}, never here (decision D-18).
+ */
+public final class Maze {
+
+    private final String id;
+    private final String name;
+    private final CellType[][] cells;
+    private final int width;
+    private final int height;
+    private final Position entrance;
+    private final List&lt;Position&gt; exits;
+    private final Map&lt;Position, Position&gt; partners;
+
+    private Maze(String id, String name, CellType[][] cells, Position entrance,
+<span class="fc" id="L25">                 List&lt;Position&gt; exits, Map&lt;Position, Position&gt; partners) {</span>
+<span class="fc" id="L26">        this.id = id;</span>
+<span class="fc" id="L27">        this.name = name;</span>
+<span class="fc" id="L28">        this.cells = cells;</span>
+<span class="fc" id="L29">        this.height = cells.length;</span>
+<span class="fc" id="L30">        this.width = cells[0].length;</span>
+<span class="fc" id="L31">        this.entrance = entrance;</span>
+<span class="fc" id="L32">        this.exits = List.copyOf(exits);</span>
+<span class="fc" id="L33">        this.partners = Map.copyOf(partners);</span>
+<span class="fc" id="L34">    }</span>
+
+    /**
+     * Builds a maze from raw data after checking that it is structurally usable: a non-empty rectangular
+     * grid, exactly one ENTRANCE, at least one EXIT and every LOOPHOLE cell in exactly one pair.
+     * The size limits (8 to 40) and exit reachability are checked by the MazeValidator.
+     *
+     * @param def the raw definition, must not be {@code null}
+     * @return an immutable maze (the grid is copied, so later changes to {@code def} have no effect)
+     * @throws InvalidMazeException if any structural rule is broken
+     */
+    public static Maze of(MazeDefinition def) {
+<span class="fc" id="L46">        CellType[][] src = def.cells();</span>
+<span class="pc bpc" id="L47" title="4 of 8 branches missed.">        if (src == null || src.length == 0 || src[0] == null || src[0].length == 0) {</span>
+<span class="nc" id="L48">            throw new InvalidMazeException(&quot;maze has no cells&quot;);</span>
+        }
+<span class="fc" id="L50">        int w = src[0].length;</span>
+<span class="fc" id="L51">        CellType[][] copy = new CellType[src.length][w];</span>
+<span class="fc" id="L52">        Position entrance = null;</span>
+<span class="fc" id="L53">        List&lt;Position&gt; exits = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        for (int y = 0; y &lt; src.length; y++) {</span>
+<span class="pc bpc" id="L55" title="1 of 4 branches missed.">            if (src[y] == null || src[y].length != w) {</span>
+<span class="fc" id="L56">                throw new InvalidMazeException(&quot;maze is not rectangular (row &quot; + y + &quot;)&quot;);</span>
+            }
+<span class="fc bfc" id="L58" title="All 2 branches covered.">            for (int x = 0; x &lt; w; x++) {</span>
+<span class="fc" id="L59">                CellType t = src[y][x];</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">                if (t == null) {</span>
+<span class="nc" id="L61">                    throw new InvalidMazeException(&quot;cell (&quot; + x + &quot;,&quot; + y + &quot;) has no type&quot;);</span>
+                }
+<span class="fc" id="L63">                copy[y][x] = t;</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">                if (t == CellType.ENTRANCE) {</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">                    if (entrance != null) {</span>
+<span class="fc" id="L66">                        throw new InvalidMazeException(&quot;maze has more than one ENTRANCE&quot;);</span>
+                    }
+<span class="fc" id="L68">                    entrance = new Position(x, y);</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">                } else if (t == CellType.EXIT) {</span>
+<span class="fc" id="L70">                    exits.add(new Position(x, y));</span>
+                }
+            }
+        }
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        if (entrance == null) {</span>
+<span class="fc" id="L75">            throw new InvalidMazeException(&quot;maze has no ENTRANCE&quot;);</span>
+        }
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        if (exits.isEmpty()) {</span>
+<span class="fc" id="L78">            throw new InvalidMazeException(&quot;maze has no EXIT&quot;);</span>
+        }
+<span class="fc" id="L80">        Map&lt;Position, Position&gt; partners = new HashMap&lt;&gt;();</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">        Map&lt;Position, Position&gt; given = def.loopholePairs() == null ? Map.of() : def.loopholePairs();</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        for (Map.Entry&lt;Position, Position&gt; e : given.entrySet()) {</span>
+<span class="fc" id="L83">            Position a = e.getKey();</span>
+<span class="fc" id="L84">            Position b = e.getValue();</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">            if (a.equals(b)) {</span>
+<span class="nc" id="L86">                throw new InvalidMazeException(&quot;loophole &quot; + a + &quot; is paired with itself&quot;);</span>
+            }
+<span class="fc" id="L88">            checkLoophole(copy, a);</span>
+<span class="fc" id="L89">            checkLoophole(copy, b);</span>
+<span class="pc bpc" id="L90" title="2 of 4 branches missed.">            if (partners.containsKey(a) || partners.containsKey(b)) {</span>
+<span class="nc" id="L91">                throw new InvalidMazeException(&quot;a loophole belongs to more than one pair: &quot; + a + &quot; / &quot; + b);</span>
+            }
+<span class="fc" id="L93">            partners.put(a, b);</span>
+<span class="fc" id="L94">            partners.put(b, a);</span>
+<span class="fc" id="L95">        }</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        for (int y = 0; y &lt; copy.length; y++) {</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">            for (int x = 0; x &lt; w; x++) {</span>
+<span class="fc bfc" id="L98" title="All 4 branches covered.">                if (copy[y][x] == CellType.LOOPHOLE &amp;&amp; !partners.containsKey(new Position(x, y))) {</span>
+<span class="fc" id="L99">                    throw new InvalidMazeException(&quot;loophole (&quot; + x + &quot;,&quot; + y + &quot;) has no partner&quot;);</span>
+                }
+            }
+        }
+<span class="fc" id="L103">        return new Maze(def.id(), def.name(), copy, entrance, exits, partners);</span>
+    }
+
+    private static void checkLoophole(CellType[][] cells, Position p) {
+<span class="pc bpc" id="L107" title="4 of 8 branches missed.">        if (p.y() &lt; 0 || p.y() &gt;= cells.length || p.x() &lt; 0 || p.x() &gt;= cells[0].length</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">                || cells[p.y()][p.x()] != CellType.LOOPHOLE) {</span>
+<span class="fc" id="L109">            throw new InvalidMazeException(&quot;loophole pair points to a cell that is not a LOOPHOLE: &quot; + p);</span>
+        }
+<span class="fc" id="L111">    }</span>
+
+    /**
+     * Catalogue id of this maze.
+     *
+     * @return the id
+     */
+    public String id() {
+<span class="fc" id="L119">        return id;</span>
+    }
+
+    /**
+     * Human-readable name.
+     *
+     * @return the name
+     */
+    public String name() {
+<span class="fc" id="L128">        return name;</span>
+    }
+
+    /**
+     * Number of columns.
+     *
+     * @return the width in cells
+     */
+    public int width() {
+<span class="fc" id="L137">        return width;</span>
+    }
+
+    /**
+     * Number of rows.
+     *
+     * @return the height in cells
+     */
+    public int height() {
+<span class="fc" id="L146">        return height;</span>
+    }
+
+    /**
+     * Tells whether a position lies on the grid.
+     *
+     * @param p the position to test
+     * @return {@code true} if 0 &amp;lt;= x &amp;lt; width and 0 &amp;lt;= y &amp;lt; height
+     */
+    public boolean inBounds(Position p) {
+<span class="fc bfc" id="L156" title="All 8 branches covered.">        return p.x() &gt;= 0 &amp;&amp; p.x() &lt; width &amp;&amp; p.y() &gt;= 0 &amp;&amp; p.y() &lt; height;</span>
+    }
+
+    /**
+     * Type of the cell at a position.
+     *
+     * @param p a position that must be inside the grid
+     * @return the cell type
+     * @throws IllegalArgumentException if {@code p} is outside the grid
+     */
+    public CellType typeAt(Position p) {
+<span class="fc bfc" id="L167" title="All 2 branches covered.">        if (!inBounds(p)) {</span>
+<span class="fc" id="L168">            throw new IllegalArgumentException(&quot;position outside the maze: &quot; + p);</span>
+        }
+<span class="fc" id="L170">        return cells[p.y()][p.x()];</span>
+    }
+
+    /**
+     * The one ENTRANCE cell: where the hero starts and respawns.
+     *
+     * @return the entrance position
+     */
+    public Position entrance() {
+<span class="fc" id="L179">        return entrance;</span>
+    }
+
+    /**
+     * All EXIT cells in row-major order (top row first, left to right).
+     *
+     * @return an unmodifiable list with at least one position
+     */
+    public List&lt;Position&gt; exits() {
+<span class="fc" id="L188">        return exits;</span>
+    }
+
+    /**
+     * The loophole paired with the given cell.
+     *
+     * @param p any position (it need not be a loophole)
+     * @return the partner position, or empty if {@code p} is not a loophole
+     */
+    public Optional&lt;Position&gt; partnerOf(Position p) {
+<span class="fc" id="L198">        return Optional.ofNullable(partners.get(p));</span>
+    }
+
+    /**
+     * The orthogonal neighbours of a cell that lie on the grid, whatever their type. The order is always
+     * UP, DOWN, LEFT, RIGHT, so behaviour driven by a seeded random source is reproducible.
+     *
+     * @param p the centre cell
+     * @return a new list with 2 to 4 positions
+     */
+    public List&lt;Position&gt; neighbors(Position p) {
+<span class="fc" id="L209">        List&lt;Position&gt; result = new ArrayList&lt;&gt;(4);</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        for (Direction d : Direction.values()) {</span>
+<span class="fc" id="L211">            Position n = p.translate(d);</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">            if (inBounds(n)) {</span>
+<span class="fc" id="L213">                result.add(n);</span>
+            }
+        }
+<span class="fc" id="L216">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

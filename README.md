@@ -6,13 +6,13 @@ A turn-based maze-escape game. The Spring Boot server owns the game rules and au
 
 ## Current project state
 
-The repository contains the Spring Boot domain/engine, REST API, registered levels and maze adapters, plus the Angular setup/game/board/HUD application. Automated server and client verification must be run on a machine with Maven Central and npm registry access; see the engineer handoff/release test report for the exact verification status of this snapshot. The JaCoCo 80% line-coverage gate is configured, but a configured gate is not evidence that the threshold has passed.
+The repository contains the Spring Boot domain/engine, REST API, registered levels and maze adapters, plus the Angular setup/game/board/HUD application. On 2026-12-11, backend verification passed 278 tests with 97.01% line coverage; all 40 Angular tests passed, and the production client build completed. See `IMPLEMENTATION_PROGRESS.md` for command evidence and current limitations.
 
 ## Technology and prerequisites
 
 | Area | Version / tool |
 |---|---|
-| Server runtime/compiler | **JDK 21** (the Maven compiler uses `--release 21`) |
+| Server runtime/compiler | **JDK 21 or newer** (the Maven compiler uses `--release 21`) |
 | Spring Boot | 3.5.0 |
 | Maven | Maven Wrapper 3.3.4; downloads Maven 3.10.2 when first run |
 | Client runtime | Node.js 20.19+, 22.12+, or 24.x; npm 10+ |
@@ -20,39 +20,35 @@ The repository contains the Spring Boot domain/engine, REST API, registered leve
 | TypeScript | 5.9.3 |
 | Tests | JUnit 5, Spring Test/MockMvc, Mockito, JaCoCo; Angular tests use Vitest |
 
-**Java compatibility note:** the course requires Java 17 or newer, and JDK 21 satisfies that requirement. This repository currently compiles with `maven.compiler.release=21`, so JDK 17 alone is not sufficient. Install and select JDK 21 for both `java` and `javac`; do not change only the IDE runtime while leaving Maven on another JDK. Confirm with `java -version` and `javac -version` before building.
+**Java compatibility note:** the course requires Java 17 or newer, while this repository compiles with `maven.compiler.release=21`; use JDK 21 or newer. Confirm that `java` and `javac` resolve to the selected JDK before building.
 
 You do not need a separately installed Maven distribution. The wrapper obtains Maven 3.10.2. The first wrapper run requires access to Maven Central. On Windows use `mvnw.cmd`; on macOS/Linux use `./mvnw` from the `server` directory.
 
 ## Run the application
 
-After cloning the repository, use three commands. Run the server and client in separate terminals; the client command is the third command.
+After cloning the repository, start the server and client in separate terminals with these two commands. The Angular command installs the locked dependencies before starting the dev server.
 
 ```bash
-# 1. Clone the project
- git clone <repository-url> && cd labyrinth-of-alexandria
+# Terminal A, from the repository root (macOS/Linux)
+./server/mvnw -f server/pom.xml spring-boot:run
 
-# 2. Terminal A: start Spring Boot (macOS/Linux)
- cd server && ./mvnw spring-boot:run
-
-# 3. Terminal B, from the repository root: install and start Angular
- cd client && npm ci && npm start
+# Terminal B, from the repository root
+npm --prefix client ci && npm --prefix client start
 ```
 
 Windows PowerShell equivalents:
 
 ```powershell
 # Terminal A, from the repository root
-cd server
-.\mvnw.cmd spring-boot:run
+.\server\mvnw.cmd -f server\pom.xml spring-boot:run
 
 # Terminal B, from the repository root
-cd client
-npm ci
-npm start
+npm --prefix client ci; if ($LASTEXITCODE -eq 0) { npm --prefix client start }
 ```
 
-Open `http://localhost:4200`. The server listens on `http://localhost:8080` by default. `client/proxy.conf.json` proxies `/api` to the local server for Angular development. The proxy is configured for the development serve target; no production CORS policy is declared in the server. A separately hosted production client therefore needs a same-origin reverse proxy or an explicitly configured server CORS policy.
+Open `http://localhost:4200`. The server listens on `http://localhost:8080` by default. `client/proxy.conf.json` forwards `/api` during Angular development. The server also configures CORS for `/api/**`; the default allowed origins are `http://localhost:4200` and `http://127.0.0.1:4200`. Set `labyrinth.cors.allowed-origins` to the exact origins used by another deployment.
+
+The client links Google Fonts from `client/src/index.html`. Font files are not fetched during the production build; if they are unavailable in the browser, the CSS uses system sans-serif and monospace fallbacks.
 
 ## Build and test
 
@@ -63,7 +59,7 @@ Server, from `server/`:
 ./mvnw javadoc:javadoc
 ```
 
-The Maven `verify` lifecycle runs the JUnit suite and JaCoCo report/check. The configured line-coverage minimum is 80%. The generated HTML report is `server/target/site/jacoco/index.html`; the Javadoc output is `server/target/reports/apidocs/index.html`.
+The Maven `verify` lifecycle runs the JUnit suite and JaCoCo report/check. The configured minimum is 80% line coverage. The latest measured result is **97.01% (1,265/1,304 lines)**. The submitted HTML report is in `docs/coverage/index.html`; regenerate it with `./mvnw -B verify` from `server/`. Generated Javadoc is in `docs/javadoc/index.html`; rebuild it with `./mvnw javadoc:javadoc`.
 
 Client, from `client/`:
 
@@ -143,11 +139,11 @@ The server dependency direction is `api -> facade -> domain`, with infrastructur
 - A newly created session starts with three lives. Gem collection can increase lives, subject to the five-life cap in the game rules.
 - The compass bearing is calculated by the server from a shortest walkable route to an exit. `ARRIVED` is rendered as a distinct reached-exit state, not as a rotation.
 - The HUD projection is fed by domain events. The Angular client does not run a polling timer; it retrieves the projection on entry and after a completed move/restart so that the compass remains synchronized with the server projection.
-- The dev proxy is the only cross-origin development configuration. Production hosting must provide same-origin routing or a CORS policy.
+- The server applies CORS only to `/api/**`, allowing the configured origins and the methods `GET`, `POST`, `DELETE` and `OPTIONS`. The default list is intended for local Angular development; production deployments should set `labyrinth.cors.allowed-origins` to their actual client origins.
 
 ## Submission artifacts
 
-The repository reserves `docs/uml/`, `docs/javadoc/` and `docs/coverage/` for their editable/exported diagrams and generated HTML reports. The final report belongs at `docs/report.pdf`. These generated artifacts must be produced from the final source revision; do not copy stale `target/` output into the submission. The independent Engineer 5 handoff/release evidence records which gates were actually run and which remain blocked.
+The repository uses `docs/uml/`, `docs/javadoc/` and `docs/coverage/` for editable diagrams, their exports and generated HTML reports. The course specification also asks for `docs/report.pdf` and a presentation video; those two artifacts are excluded from this technical completion package. The project requirements checklist and implementation progress log record the verified gates and any remaining blockers.
 
 ## Team
 
@@ -160,4 +156,4 @@ The official course team contains exactly four registered students. The five eng
 | 3 | omar mohamed abd el mohsen | 24010467 |
 | 4 | Amr ahmed mahmoud | 24010479 |
 
-**Presentation video:** pending - replace this placeholder with the team's submitted video link when available. The official deliverable is a video of no more than 10 minutes with every member presenting.
+**Presentation video:** not included in this technical completion package; the official course submission asks the team to provide a video of no more than 10 minutes with each member presenting.

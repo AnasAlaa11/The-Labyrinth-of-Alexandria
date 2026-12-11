@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameSessionBuilder.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.creation</a> &gt; <span class="el_source">GameSessionBuilder.java</span></div><h1>GameSessionBuilder.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.creation;
+
+import com.alexu.cse223.labyrinth.domain.model.*;
+import com.alexu.cse223.labyrinth.domain.port.RandomSource;
+import com.alexu.cse223.labyrinth.domain.port.RandomSourceFactory;
+import com.alexu.cse223.labyrinth.domain.port.SeedProvider;
+import com.alexu.cse223.labyrinth.domain.strategy.LevelDefinition;
+
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Builds one fully initialized {@link GameSession} from the choices for a new game.
+ *
+ * &lt;p&gt;This class is deliberately not a Spring component: it contains mutable, request-specific
+ * builder state and must be obtained from a supplier (or equivalent factory) for every game
+ * creation. A successful {@link #build()} consumes the Builder; setters and later build attempts
+ * are rejected, so one instance cannot accidentally assemble multiple sessions. The injected
+ * collaborators are stateless/shared services; the {@link RandomSource} created during
+ * {@link #build()} belongs exclusively to the resulting session.&lt;/p&gt;
+ *
+ * &lt;p&gt;The validated {@link GameConfig} is copied into the resulting session. This keeps the gem
+ * spawning rules attached to the game that requested them, so concurrent sessions may use different
+ * probabilities and maximum gem counts without sharing mutable or request-specific state.&lt;/p&gt;
+ */
+public final class GameSessionBuilder {
+
+    private final Clock clock;
+    private final SeedProvider seedProvider;
+    private final RandomSourceFactory randomFactory;
+
+    private String id;
+    private String playerName;
+    private Maze maze;
+    private LevelDefinition level;
+    private Long seed;
+    private GameConfig config;
+    private boolean built;
+
+    /**
+     * Creates a builder with the shared infrastructure collaborators.
+     *
+     * @param clock source of the session start instant
+     * @param seedProvider resolves a seed only when the request did not supply one
+     * @param randomFactory creates the independent random stream owned by the session
+     * @throws NullPointerException if any collaborator is {@code null}
+     */
+<span class="fc" id="L50">    public GameSessionBuilder(Clock clock, SeedProvider seedProvider, RandomSourceFactory randomFactory) {</span>
+<span class="fc" id="L51">        this.clock = Objects.requireNonNull(clock, &quot;clock&quot;);</span>
+<span class="fc" id="L52">        this.seedProvider = Objects.requireNonNull(seedProvider, &quot;seedProvider&quot;);</span>
+<span class="fc" id="L53">        this.randomFactory = Objects.requireNonNull(randomFactory, &quot;randomFactory&quot;);</span>
+<span class="fc" id="L54">    }</span>
+
+    /**
+     * Sets the game identifier.
+     *
+     * @param id non-blank game identifier
+     * @return this builder
+     * @throws IllegalStateException if this Builder has already built a session
+     */
+    public GameSessionBuilder withId(String id) {
+<span class="fc" id="L64">        ensureNotBuilt();</span>
+<span class="fc" id="L65">        this.id = id;</span>
+<span class="fc" id="L66">        return this;</span>
+    }
+
+    /**
+     * Sets the player's display name.
+     *
+     * @param playerName non-blank player name
+     * @return this builder
+     * @throws IllegalStateException if this Builder has already built a session
+     */
+    public GameSessionBuilder withPlayerName(String playerName) {
+<span class="fc" id="L77">        ensureNotBuilt();</span>
+<span class="fc" id="L78">        this.playerName = playerName;</span>
+<span class="fc" id="L79">        return this;</span>
+    }
+
+    /**
+     * Sets the immutable maze selected for the game.
+     *
+     * @param maze selected maze
+     * @return this builder
+     * @throws IllegalStateException if this Builder has already built a session
+     */
+    public GameSessionBuilder withMaze(Maze maze) {
+<span class="fc" id="L90">        ensureNotBuilt();</span>
+<span class="fc" id="L91">        this.maze = maze;</span>
+<span class="fc" id="L92">        return this;</span>
+    }
+
+    /**
+     * Sets the level creator used to select enemy count and create each enemy's movement Strategy.
+     *
+     * @param level selected level definition
+     * @return this builder
+     * @throws IllegalStateException if this Builder has already built a session
+     */
+    public GameSessionBuilder withLevel(LevelDefinition level) {
+<span class="fc" id="L103">        ensureNotBuilt();</span>
+<span class="fc" id="L104">        this.level = level;</span>
+<span class="fc" id="L105">        return this;</span>
+    }
+
+    /**
+     * Sets an optional, caller-supplied seed. Passing {@code null} requests seed resolution through
+     * {@link SeedProvider} during {@link #build()}.
+     *
+     * @param seed optional seed; {@code null} means omitted
+     * @return this builder
+     * @throws IllegalStateException if this Builder has already built a session
+     */
+    public GameSessionBuilder withSeed(Long seed) {
+<span class="fc" id="L117">        ensureNotBuilt();</span>
+<span class="fc" id="L118">        this.seed = seed;</span>
+<span class="fc" id="L119">        return this;</span>
+    }
+
+    /**
+     * Sets the validated game configuration required by the start-game contract.
+     *
+     * @param config gem-spawning configuration
+     * @return this builder
+     * @throws IllegalStateException if this Builder has already built a session
+     */
+    public GameSessionBuilder withConfig(GameConfig config) {
+<span class="fc" id="L130">        ensureNotBuilt();</span>
+<span class="fc" id="L131">        this.config = config;</span>
+<span class="fc" id="L132">        return this;</span>
+    }
+
+    /**
+     * Validates the request and constructs an independent game aggregate.
+     *
+     * &lt;p&gt;The supplied seed is retained unchanged. An omitted seed is resolved exactly once. Exactly
+     * one {@code RandomSource} is created from that resolved seed and is used both for initial enemy
+     * placement and later session decisions. Enemy candidates are enumerated in row-major order;
+     * selected positions are removed before the next enemy is placed. Enemy IDs are one-based and
+     * assigned in creation order.&lt;/p&gt;
+     *
+     * &lt;p&gt;The current {@link GameSession} constructor creates the Hero at the maze Entrance with
+     * three lives, an empty gem collection, status {@code IN_PROGRESS}, turn {@code 0}, and no end
+     * timestamp. The builder intentionally reuses those existing aggregate guarantees.&lt;/p&gt;
+     *
+     * @return the fully initialized session
+     * @throws IllegalStateException if this Builder has already successfully built a session, or
+     *                                the maze has fewer eligible cells than the level requires
+     * @throws NullPointerException if a required request value or a factory result is {@code null}
+     * @throws IllegalArgumentException if an identifier or player name is blank, or the level's
+     *                                  configured enemy count is invalid
+     */
+    public GameSession build() {
+<span class="fc" id="L156">        ensureNotBuilt();</span>
+<span class="fc" id="L157">        int enemyCount = validateRequest();</span>
+
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        long actualSeed = seed != null ? seed : seedProvider.nextSeed();</span>
+<span class="fc" id="L160">        RandomSource sessionRandom = Objects.requireNonNull(</span>
+<span class="fc" id="L161">                randomFactory.create(actualSeed), &quot;randomFactory returned null&quot;);</span>
+<span class="fc" id="L162">        GameSetup setup = new GameSetup(playerName, maze.id(), level.id(), actualSeed);</span>
+<span class="fc" id="L163">        List&lt;Enemy&gt; enemies = placeEnemies(sessionRandom, enemyCount);</span>
+
+<span class="fc" id="L165">        GameSession session = new GameSession(</span>
+<span class="fc" id="L166">                id, setup, maze, enemies, sessionRandom, clock.instant(), config);</span>
+<span class="fc" id="L167">        built = true;</span>
+<span class="fc" id="L168">        return session;</span>
+    }
+
+    private int validateRequest() {
+<span class="fc" id="L172">        requireText(id, &quot;id&quot;);</span>
+<span class="fc" id="L173">        requireText(playerName, &quot;playerName&quot;);</span>
+<span class="fc" id="L174">        Objects.requireNonNull(maze, &quot;maze&quot;);</span>
+<span class="fc" id="L175">        Objects.requireNonNull(level, &quot;level&quot;);</span>
+        // A session must retain its own immutable rules configuration; this is not merely a
+        // composition-root validation value.
+<span class="fc" id="L178">        Objects.requireNonNull(config, &quot;config&quot;);</span>
+<span class="fc" id="L179">        requireText(maze.id(), &quot;maze.id&quot;);</span>
+<span class="fc" id="L180">        requireText(level.id(), &quot;level.id&quot;);</span>
+<span class="fc" id="L181">        int enemyCount = level.enemyCount();</span>
+<span class="pc bpc" id="L182" title="1 of 2 branches missed.">        if (enemyCount &lt; 2) {</span>
+<span class="nc" id="L183">            throw new IllegalArgumentException(&quot;level enemyCount must be at least 2: &quot; + enemyCount);</span>
+        }
+<span class="fc" id="L185">        return enemyCount;</span>
+    }
+
+    /**
+     * Places the level's configured number of enemies using the session random stream.
+     *
+     * &lt;p&gt;Enemy candidates use {@code CellType.isEnemyPassable()}, matching the specification:
+     * enemies may enter FLOOR, ENTRANCE, and EXIT, but never WALL, WELL, or LOOPHOLE. The Entrance
+     * itself is excluded from initial placement because the Hero starts there. EXIT cells remain
+     * valid enemy destinations. The stable enumeration order is row-major (top-to-bottom, then
+     * left-to-right).&lt;/p&gt;
+     *
+     * @param random the one random source that will be owned by the new session
+     * @return enemies in stable ID / creation order
+     * @throws IllegalStateException if there are not enough eligible cells
+     */
+    private List&lt;Enemy&gt; placeEnemies(RandomSource random, int required) {
+<span class="fc" id="L202">        List&lt;Position&gt; candidates = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L203">        Position entrance = maze.entrance();</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">        for (int y = 0; y &lt; maze.height(); y++) {</span>
+<span class="fc bfc" id="L205" title="All 2 branches covered.">            for (int x = 0; x &lt; maze.width(); x++) {</span>
+<span class="fc" id="L206">                Position candidate = new Position(x, y);</span>
+<span class="fc bfc" id="L207" title="All 4 branches covered.">                if (!candidate.equals(entrance) &amp;&amp; maze.typeAt(candidate).isEnemyPassable()) {</span>
+<span class="fc" id="L208">                    candidates.add(candidate);</span>
+                }
+            }
+        }
+
+<span class="fc bfc" id="L213" title="All 2 branches covered.">        if (candidates.size() &lt; required) {</span>
+<span class="fc" id="L214">            throw new IllegalStateException(&quot;level '&quot; + level.id() + &quot;' requires &quot; + required</span>
+<span class="fc" id="L215">                    + &quot; enemies, but maze '&quot; + maze.id() + &quot;' has only &quot; + candidates.size()</span>
+                    + &quot; eligible enemy cells&quot;);
+        }
+
+<span class="fc" id="L219">        List&lt;Enemy&gt; enemies = new ArrayList&lt;&gt;(required);</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">        for (int index = 0; index &lt; required; index++) {</span>
+<span class="fc" id="L221">            int candidateIndex = random.nextInt(candidates.size());</span>
+<span class="fc" id="L222">            Position chosen = candidates.remove(candidateIndex);</span>
+<span class="fc" id="L223">            var strategy = Objects.requireNonNull(level.createStrategy(),</span>
+                    &quot;level.createStrategy() returned null for enemy &quot; + (index + 1));
+<span class="fc" id="L225">            enemies.add(new Enemy(index + 1, chosen, strategy));</span>
+        }
+<span class="fc" id="L227">        return List.copyOf(enemies);</span>
+    }
+
+    private void ensureNotBuilt() {
+<span class="fc bfc" id="L231" title="All 2 branches covered.">        if (built) {</span>
+<span class="fc" id="L232">            throw new IllegalStateException(&quot;this GameSessionBuilder has already built a session; obtain a fresh builder&quot;);</span>
+        }
+<span class="fc" id="L234">    }</span>
+
+    private static void requireText(String value, String name) {
+<span class="fc" id="L237">        Objects.requireNonNull(value, name);</span>
+<span class="fc bfc" id="L238" title="All 2 branches covered.">        if (value.isBlank()) {</span>
+<span class="fc" id="L239">            throw new IllegalArgumentException(name + &quot; must not be blank&quot;);</span>
+        }
+<span class="fc" id="L241">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

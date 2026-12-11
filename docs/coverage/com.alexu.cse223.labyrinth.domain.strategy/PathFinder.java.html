@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PathFinder.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.strategy</a> &gt; <span class="el_source">PathFinder.java</span></div><h1>PathFinder.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.strategy;
+
+import com.alexu.cse223.labyrinth.domain.model.CellType;
+import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+
+import java.util.*;
+
+/**
+ * Deterministic breadth-first path search for the maze's unweighted, four-neighbour grid.
+ *
+ * &lt;p&gt;Neighbors are visited in the order supplied by {@link Maze#neighbors(Position)} (UP, DOWN, LEFT,
+ * RIGHT). The returned path includes both endpoints. An unreachable target produces an empty list.&lt;/p&gt;
+ */
+public final class PathFinder {
+
+    private PathFinder() {
+        // Utility class.
+    }
+
+    /**
+     * Finds a shortest route that avoids blocked cells and cells the enemy cannot enter.
+     *
+     * &lt;p&gt;The start is accepted as the current position even if it appears in {@code blocked}; it is
+     * never treated as a destination. The target is exempt from the blocked-cell rule so an enemy can
+     * detect contact with the hero. ENTRANCE and EXIT are ordinary enemy-passable cells; WALL, WELL,
+     * and LOOPHOLE remain forbidden even when one is supplied as the target.&lt;/p&gt;
+     *
+     * @param maze immutable maze to search
+     * @param from enemy's current position
+     * @param to target position (normally the hero's position)
+     * @param blocked cells occupied by other enemies; the supplied set is never modified
+     * @return a path including {@code from} and {@code to}, a singleton when they are equal, or an
+     *         empty list when no route exists
+     * @throws NullPointerException if any argument is {@code null}
+     * @throws IllegalArgumentException if either endpoint is outside the maze
+     */
+    public static List&lt;Position&gt; shortestPath(Maze maze, Position from, Position to, Set&lt;Position&gt; blocked) {
+<span class="fc" id="L39">        Objects.requireNonNull(maze, &quot;maze&quot;);</span>
+<span class="fc" id="L40">        Objects.requireNonNull(from, &quot;from&quot;);</span>
+<span class="fc" id="L41">        Objects.requireNonNull(to, &quot;to&quot;);</span>
+<span class="fc" id="L42">        Objects.requireNonNull(blocked, &quot;blocked&quot;);</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (!maze.inBounds(from)) {</span>
+<span class="fc" id="L44">            throw new IllegalArgumentException(&quot;start position outside the maze: &quot; + from);</span>
+        }
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        if (!maze.inBounds(to)) {</span>
+<span class="fc" id="L47">            throw new IllegalArgumentException(&quot;target position outside the maze: &quot; + to);</span>
+        }
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (from.equals(to)) {</span>
+<span class="fc" id="L50">            return List.of(from);</span>
+        }
+
+<span class="fc" id="L53">        Queue&lt;Position&gt; frontier = new ArrayDeque&lt;&gt;();</span>
+<span class="fc" id="L54">        Set&lt;Position&gt; visited = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L55">        Map&lt;Position, Position&gt; parentByPosition = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L56">        frontier.add(from);</span>
+<span class="fc" id="L57">        visited.add(from);</span>
+
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        while (!frontier.isEmpty()) {</span>
+<span class="fc" id="L60">            Position current = frontier.remove();</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">            for (Position neighbor : maze.neighbors(current)) {</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">                if (visited.contains(neighbor)) {</span>
+<span class="fc" id="L63">                    continue;</span>
+                }
+
+<span class="fc" id="L66">                boolean isGoal = neighbor.equals(to);</span>
+<span class="fc" id="L67">                CellType cellType = maze.typeAt(neighbor);</span>
+<span class="fc" id="L68">                boolean enemyPassable = cellType.isEnemyPassable();</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">                if (!enemyPassable) {</span>
+<span class="fc" id="L70">                    continue;</span>
+                }
+<span class="fc bfc" id="L72" title="All 4 branches covered.">                if (!isGoal &amp;&amp; blocked.contains(neighbor)) {</span>
+<span class="fc" id="L73">                    continue;</span>
+                }
+
+<span class="fc" id="L76">                visited.add(neighbor);</span>
+<span class="fc" id="L77">                parentByPosition.put(neighbor, current);</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">                if (isGoal) {</span>
+<span class="fc" id="L79">                    return reconstructPath(from, to, parentByPosition);</span>
+                }
+<span class="fc" id="L81">                frontier.add(neighbor);</span>
+<span class="fc" id="L82">            }</span>
+<span class="fc" id="L83">        }</span>
+<span class="fc" id="L84">        return List.of();</span>
+    }
+
+    private static List&lt;Position&gt; reconstructPath(
+            Position from, Position to, Map&lt;Position, Position&gt; parentByPosition) {
+<span class="fc" id="L89">        List&lt;Position&gt; reversed = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L90">        Position current = to;</span>
+<span class="fc" id="L91">        reversed.add(current);</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        while (!current.equals(from)) {</span>
+<span class="fc" id="L93">            current = parentByPosition.get(current);</span>
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">            if (current == null) {</span>
+                // Defensive guard: a discovered goal should always have a complete parent chain.
+<span class="nc" id="L96">                return List.of();</span>
+            }
+<span class="fc" id="L98">            reversed.add(current);</span>
+        }
+<span class="fc" id="L100">        Collections.reverse(reversed);</span>
+<span class="fc" id="L101">        return List.copyOf(reversed);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

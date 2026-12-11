@@ -42,6 +42,18 @@ public final class GameFacade {
     private final EventPublisher eventPublisher;
     private final HudProjector hudProjector;
 
+    /**
+     * Creates the application facade from domain and infrastructure collaborators.
+     * @param mazeCatalogue validated maze catalogue
+     * @param levelRegistry selectable difficulty definitions
+     * @param gameRepository live session store
+     * @param sessionBuilderSupplier supplier of fresh session builders
+     * @param gameConfig gem-spawn settings applied to new games
+     * @param gameEngine owner of turn execution
+     * @param clock time source for score calculations
+     * @param eventPublisher publisher for lifecycle events
+     * @param hudProjector observer-maintained HUD projection
+     */
     public GameFacade(
             MazeCatalogue mazeCatalogue,
             LevelRegistry levelRegistry,
@@ -63,6 +75,10 @@ public final class GameFacade {
         this.hudProjector = Objects.requireNonNull(hudProjector, "hudProjector");
     }
 
+    /**
+     * Returns summaries for every maze available to new games.
+     * @return immutable maze summaries containing identifiers, names and dimensions
+     */
     public List<MazeSummary> listMazes() {
         return mazeCatalogue.all().stream()
                 .map(maze -> new MazeSummary(maze.id(), maze.name(), maze.width(), maze.height()))
@@ -80,6 +96,16 @@ public final class GameFacade {
                 .toList();
     }
 
+    /**
+     * Creates, stores and announces a game using the selected maze and level.
+     * @param playerName display name retained for the session
+     * @param mazeId identifier of a maze in the loaded catalogue
+     * @param levelId identifier of a registered movement level
+     * @param seed optional deterministic random seed; when absent the configured seed provider is used
+     * @return initial immutable view of the stored game
+     * @throws InvalidRequestException if a required string is blank
+     * @throws ResourceNotFoundException if the maze or level identifier is unknown
+     */
     public GameStateView startGame(String playerName, String mazeId, String levelId, Long seed) {
         requireText(playerName, "playerName");
         requireText(mazeId, "mazeId");
@@ -104,6 +130,15 @@ public final class GameFacade {
         return getGame(id);
     }
 
+    /**
+     * Parses and applies one move, returning the resulting state and that turn's events.
+     * @param id identifier of the game to advance
+     * @param direction case-insensitive direction name accepted by {@link Direction#parse(String)}
+     * @return immutable state and event views after the accepted turn
+     * @throws InvalidRequestException if the direction is unknown or the move hits a wall or boundary
+     * @throws ResourceNotFoundException if the game identifier is unknown
+     * @throws ConflictException if the game has already ended
+     */
     public GameMoveView move(String id, String direction) {
         GameSession session = findGame(id);
         Direction parsed;
@@ -125,6 +160,12 @@ public final class GameFacade {
                 result.events().stream().map(GameFacade::toEventView).toList());
     }
 
+    /**
+     * Replaces a game's mutable session with a fresh session built from its original setup.
+     * @param id identifier of the game to restart
+     * @return initial state for the restarted game, retaining its resource id and seed
+     * @throws ResourceNotFoundException if the game or its previously selected level is unavailable
+     */
     public GameStateView restart(String id) {
         GameSession previous = findGame(id);
         LevelDefinition level = levelRegistry.find(previous.setup().levelId())
@@ -145,12 +186,23 @@ public final class GameFacade {
         return getGame(id);
     }
 
+    /**
+     * Deletes a live session and publishes an event so observers can discard their projections.
+     * @param id identifier of the game to remove
+     * @throws ResourceNotFoundException if the game identifier is unknown
+     */
     public void deleteGame(String id) {
         GameSession deleted = gameRepository.deleteById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Game '" + id + "' was not found"));
         eventPublisher.publish(new GameDeleted(deleted.id(), deleted.turn()));
     }
 
+    /**
+     * Builds a read-only view of the authoritative session state for the REST boundary.
+     * @param id identifier of the game to inspect
+     * @return immutable view of the hero, maze, enemies, gems, status and turn
+     * @throws ResourceNotFoundException if the game identifier is unknown
+     */
     public GameStateView getGame(String id) {
         GameSession session = findGame(id);
         Maze maze = session.maze();

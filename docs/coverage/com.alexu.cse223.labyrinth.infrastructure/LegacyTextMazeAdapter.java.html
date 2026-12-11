@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LegacyTextMazeAdapter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.infrastructure</a> &gt; <span class="el_source">LegacyTextMazeAdapter.java</span></div><h1>LegacyTextMazeAdapter.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.infrastructure;
+
+import com.alexu.cse223.labyrinth.domain.model.CellType;
+import com.alexu.cse223.labyrinth.domain.model.MazeDefinition;
+import com.alexu.cse223.labyrinth.domain.model.MazeLoadException;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import com.alexu.cse223.labyrinth.domain.port.MazeSource;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Adapter pattern: makes the old text maze format ({@link LegacyMazeTextReader}, the adaptee) look like a
+ * {@link MazeSource}. The translation is real: legacy symbols ({@code *}, {@code I}, {@code O}, {@code P},
+ * {@code @}) become {@link CellType}s and the 1-based LOOP coordinates become 0-based {@link Position}s.
+ */
+public final class LegacyTextMazeAdapter implements MazeSource {
+
+    private final LegacyMazeTextReader reader;
+    private final String resource;
+
+    /**
+     * Creates an adapter for a classpath text file, using the standard reader.
+     *
+     * @param resource classpath location, for example {@code &quot;mazes/maze-02.txt&quot;}
+     */
+    public LegacyTextMazeAdapter(String resource) {
+<span class="fc" id="L32">        this(new LegacyMazeTextReader(), resource);</span>
+<span class="fc" id="L33">    }</span>
+
+    /**
+     * Creates an adapter with a given reader (the adaptee).
+     *
+     * @param reader   the legacy-format reader
+     * @param resource classpath location of the text file
+     */
+<span class="fc" id="L41">    public LegacyTextMazeAdapter(LegacyMazeTextReader reader, String resource) {</span>
+<span class="fc" id="L42">        this.reader = reader;</span>
+<span class="fc" id="L43">        this.resource = resource;</span>
+<span class="fc" id="L44">    }</span>
+
+    /** {@inheritDoc} */
+    @Override
+    public String sourceName() {
+<span class="fc" id="L49">        return &quot;legacy-text:&quot; + resource;</span>
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public MazeDefinition load() {
+<span class="fc" id="L55">        try (InputStream in = LegacyTextMazeAdapter.class.getClassLoader().getResourceAsStream(resource)) {</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">            if (in == null) {</span>
+<span class="fc" id="L57">                throw new MazeLoadException(&quot;maze file not found on the classpath: &quot; + resource);</span>
+            }
+<span class="fc" id="L59">            Reader text = new InputStreamReader(in, StandardCharsets.UTF_8);</span>
+<span class="fc" id="L60">            return convert(reader.read(text));</span>
+<span class="nc" id="L61">        } catch (IOException e) {</span>
+<span class="nc" id="L62">            throw new MazeLoadException(&quot;cannot read maze file &quot; + resource + &quot;: &quot; + e.getMessage(), e);</span>
+        }
+    }
+
+    private static MazeDefinition convert(LegacyMazeTextReader.LegacyMaze m) {
+<span class="fc" id="L67">        CellType[][] cells = new CellType[m.height()][m.width()];</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        for (int y = 0; y &lt; m.height(); y++) {</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            for (int x = 0; x &lt; m.width(); x++) {</span>
+<span class="fc" id="L70">                cells[y][x] = symbol(m.rows().get(y).charAt(x), x, y);</span>
+            }
+        }
+<span class="fc" id="L73">        Map&lt;Position, Position&gt; pairs = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        for (LegacyMazeTextReader.Loop l : m.loops()) {</span>
+<span class="fc" id="L75">            pairs.put(new Position(l.col1() - 1, l.row1() - 1), new Position(l.col2() - 1, l.row2() - 1));</span>
+<span class="fc" id="L76">        }</span>
+<span class="fc" id="L77">        return new MazeDefinition(m.id(), m.name(), cells, pairs);</span>
+    }
+
+    private static CellType symbol(char c, int x, int y) {
+<span class="fc bfc" id="L81" title="All 7 branches covered.">        return switch (c) {</span>
+<span class="fc" id="L82">            case '*' -&gt; CellType.WALL;</span>
+<span class="fc" id="L83">            case '.' -&gt; CellType.FLOOR;</span>
+<span class="fc" id="L84">            case 'I' -&gt; CellType.ENTRANCE;</span>
+<span class="fc" id="L85">            case 'O' -&gt; CellType.EXIT;</span>
+<span class="fc" id="L86">            case 'P' -&gt; CellType.WELL;</span>
+<span class="fc" id="L87">            case '@' -&gt; CellType.LOOPHOLE;</span>
+<span class="fc" id="L88">            default -&gt; throw new MazeLoadException(&quot;unknown legacy symbol '&quot; + c + &quot;' at (&quot; + x + &quot;,&quot; + y + &quot;)&quot;);</span>
+        };
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

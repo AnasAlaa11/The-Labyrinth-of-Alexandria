@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameRegistry.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.infrastructure</a> &gt; <span class="el_source">GameRegistry.java</span></div><h1>GameRegistry.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.infrastructure;
+
+import com.alexu.cse223.labyrinth.domain.creation.MazeCatalogue;
+import com.alexu.cse223.labyrinth.domain.creation.MazeValidator;
+import com.alexu.cse223.labyrinth.domain.model.GameSession;
+import com.alexu.cse223.labyrinth.domain.port.GameRepository;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Process-wide game data store. Its explicit singleton construction is independent of Spring's bean scope.
+ *
+ * &lt;p&gt;The concurrent map makes individual repository operations (including ID collision checks) atomic.
+ * It does not serialize mutations performed on a mutable {@link GameSession} after it has been retrieved.
+ * Same-game request serialization therefore belongs at the application/facade operation boundary and is
+ * not claimed by this repository.&lt;/p&gt;
+ */
+public final class GameRegistry implements GameRepository {
+
+    private static volatile GameRegistry instance;
+
+    private final MazeCatalogue mazeCatalogue;
+<span class="fc" id="L25">    private final ConcurrentHashMap&lt;String, GameSession&gt; sessions = new ConcurrentHashMap&lt;&gt;();</span>
+
+<span class="fc" id="L27">    private GameRegistry() {</span>
+<span class="fc" id="L28">        mazeCatalogue = new MazeCatalogue(</span>
+<span class="fc" id="L29">                List.of(</span>
+                        new JsonMazeAdapter(&quot;mazes/maze-01.json&quot;),
+                        new LegacyTextMazeAdapter(&quot;mazes/maze-02.txt&quot;)),
+                new MazeValidator());
+<span class="fc" id="L33">    }</span>
+
+    /** Returns the safely initialized process-wide registry instance. */
+    public static GameRegistry getInstance() {
+<span class="fc" id="L37">        GameRegistry current = instance;</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">        if (current == null) {</span>
+<span class="fc" id="L39">            synchronized (GameRegistry.class) {</span>
+<span class="fc" id="L40">                current = instance;</span>
+<span class="pc bpc" id="L41" title="1 of 2 branches missed.">                if (current == null) {</span>
+<span class="fc" id="L42">                    current = new GameRegistry();</span>
+<span class="fc" id="L43">                    instance = current;</span>
+                }
+<span class="fc" id="L45">            }</span>
+        }
+<span class="fc" id="L47">        return current;</span>
+    }
+
+    /** Returns the immutable catalogue owned by this registry. */
+    public MazeCatalogue mazeCatalogue() {
+<span class="fc" id="L52">        return mazeCatalogue;</span>
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void save(GameSession session) {
+<span class="fc" id="L58">        Objects.requireNonNull(session, &quot;session&quot;);</span>
+<span class="fc" id="L59">        GameSession existing = sessions.putIfAbsent(session.id(), session);</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        if (existing != null) {</span>
+<span class="fc" id="L61">            throw new IllegalStateException(&quot;a game with id '&quot; + session.id() + &quot;' already exists&quot;);</span>
+        }
+<span class="fc" id="L63">    }</span>
+
+    /** {@inheritDoc} */
+    @Override
+    public Optional&lt;GameSession&gt; findById(String id) {
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        return Optional.ofNullable(id == null ? null : sessions.get(id));</span>
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean replace(GameSession session) {
+<span class="fc" id="L74">        Objects.requireNonNull(session, &quot;session&quot;);</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        return sessions.replace(session.id(), session) != null;</span>
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Optional&lt;GameSession&gt; deleteById(String id) {
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">        return Optional.ofNullable(id == null ? null : sessions.remove(id));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -38,6 +38,7 @@ public final class ProbabilisticGemSpawner implements GemSpawner {
         this.configuredConfig = Objects.requireNonNull(config, "config");
     }
 
+    /** {@inheritDoc} */
     @Override
     public Optional<Gem> trySpawn(GameSession session, List<DomainEvent> events) {
         GameConfig config = configuredConfig != null ? configuredConfig : session.config();

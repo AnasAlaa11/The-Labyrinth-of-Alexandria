@@ -29,6 +29,10 @@ public class WebCorsConfiguration implements WebMvcConfigurer {
         this.allowedOrigins = allowedOrigins.clone();
     }
 
+    /**
+     * Applies configured browser origins and the methods and headers needed by the Angular client.
+     * @param registry Spring MVC registry receiving the API CORS mapping
+     */
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/api/**")

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ProbabilisticGemSpawner.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.engine</a> &gt; <span class="el_source">ProbabilisticGemSpawner.java</span></div><h1>ProbabilisticGemSpawner.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.engine;
+
+import com.alexu.cse223.labyrinth.domain.events.DomainEvent;
+import com.alexu.cse223.labyrinth.domain.events.GemSpawned;
+import com.alexu.cse223.labyrinth.domain.model.GameConfig;
+import com.alexu.cse223.labyrinth.domain.model.GameSession;
+import com.alexu.cse223.labyrinth.domain.model.Gem;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Spawns a gem using the immutable {@link GameConfig} owned by
+ * the current session. This lets simultaneous sessions use different rules while sharing one stateless
+ * spawner. Random draws are fixed so replays stay identical: exactly one {@code nextDouble()} per call,
+ * plus one {@code nextInt(freeCells)} only when a gem is really placed.
+ */
+public final class ProbabilisticGemSpawner implements GemSpawner {
+
+    private final GameConfig configuredConfig;
+
+    /** Creates a stateless spawner; all tuning parameters are read from the supplied session. */
+<span class="fc" id="L24">    public ProbabilisticGemSpawner() {</span>
+<span class="fc" id="L25">        this.configuredConfig = null;</span>
+<span class="fc" id="L26">    }</span>
+
+    /**
+     * Creates a spawner with a fixed configuration for legacy callers.
+     *
+     * &lt;p&gt;New callers should use the no-argument constructor so each session supplies its own
+     * configuration.&lt;/p&gt;
+     *
+     * @param config fixed gem-spawning rules
+     * @throws NullPointerException if {@code config} is {@code null}
+     */
+<span class="fc" id="L37">    public ProbabilisticGemSpawner(GameConfig config) {</span>
+<span class="fc" id="L38">        this.configuredConfig = Objects.requireNonNull(config, &quot;config&quot;);</span>
+<span class="fc" id="L39">    }</span>
+
+    /** {@inheritDoc} */
+    @Override
+    public Optional&lt;Gem&gt; trySpawn(GameSession session, List&lt;DomainEvent&gt; events) {
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        GameConfig config = configuredConfig != null ? configuredConfig : session.config();</span>
+<span class="fc" id="L45">        double roll = session.random().nextDouble();</span>
+<span class="fc bfc" id="L46" title="All 4 branches covered.">        if (roll &gt;= config.gemProbability() || session.gems().size() &gt;= config.maxGems()) {</span>
+<span class="fc" id="L47">            return Optional.empty();</span>
+        }
+<span class="fc" id="L49">        List&lt;Position&gt; free = session.freeFloorCells();</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        if (free.isEmpty()) {</span>
+<span class="fc" id="L51">            return Optional.empty();</span>
+        }
+<span class="fc" id="L53">        Position at = free.get(session.random().nextInt(free.size()));</span>
+<span class="fc" id="L54">        Gem gem = new Gem(at);</span>
+<span class="fc" id="L55">        session.addGem(gem);</span>
+<span class="fc" id="L56">        events.add(new GemSpawned(session.id(), session.turn(), at));</span>
+<span class="fc" id="L57">        return Optional.of(gem);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

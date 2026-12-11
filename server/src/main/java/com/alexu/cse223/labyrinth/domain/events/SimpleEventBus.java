@@ -15,16 +15,19 @@ public final class SimpleEventBus implements EventPublisher {
 
     private final CopyOnWriteArrayList<GameObserver> observers = new CopyOnWriteArrayList<>();
 
+    /** {@inheritDoc} */
     @Override
     public void subscribe(GameObserver o) {
         observers.addIfAbsent(Objects.requireNonNull(o, "observer"));
     }
 
+    /** {@inheritDoc} */
     @Override
     public void unsubscribe(GameObserver o) {
         observers.remove(o);
     }
 
+    /** {@inheritDoc} */
     @Override
     public void publish(DomainEvent e) {
         Objects.requireNonNull(e, "event");

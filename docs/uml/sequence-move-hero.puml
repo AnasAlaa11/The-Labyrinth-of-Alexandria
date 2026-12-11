@@ -1,0 +1,175 @@
+@startuml sequence-move-hero
+title Sequence - Move Hero (exact order of GameEngine.play, as implemented)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam maxMessageSize 220
+autonumber
+
+actor Player
+participant "GameComponent" as Game
+participant "BoardComponent" as Board
+participant "GameApiService" as Api
+participant "GameStateService" as State
+participant "GameController" as Ctl <<REST>>
+participant "GameFacade" as Facade
+participant "GameRegistry\n(GameRepository)" as Repo
+participant "GameEngine" as Engine
+participant "GameSession" as Session
+participant "Hero" as Hero
+participant "CellEffectRegistry" as Reg
+participant "CellEffect\n(Well/Loophole/Exit)" as Effect
+participant "CollisionResolver" as Coll
+participant "LifeLoss\n(static)" as LL
+participant "Enemy +\nEnemyMovementStrategy" as Enemy
+participant "ProbabilisticGemSpawner" as Spawner
+participant "SimpleEventBus" as Bus
+participant "HudProjector" as Hud
+participant "ApiExceptionHandler" as AEH
+
+== Input and client-side guards ==
+alt keyboard
+  Player -> Game : keydown (window:keydown HostListener onWindowKeydown)
+  Game -> Game : ignore if event.repeat or target is input/button/...;\ndirection = directionForKey(event.key); preventDefault()
+  Game -> Game : requestMove(direction)
+else on-screen direction pad
+  Player -> Board : click arrow button
+  Board -> Board : requestMove(direction)  (if !disabled && !moving)
+  Board -> Game : moveRequested.emit(direction) -> requestMove($event)
+end
+Game -> Game : return if no state / isMoving / isRestarting / isLeaving /\nloading / status != IN_PROGRESS\nthen isMoving = true; clear errorMessage and hudMessage
+
+== HTTP request ==
+Game -> Api : move(gameId, direction)
+Api -> Ctl : POST /api/games/{id}/moves  {"direction": "RIGHT"}
+activate Ctl
+Ctl -> Facade : move(id, request.direction())
+activate Facade
+Facade -> Repo : findById(id)  [findGame]
+Repo --> Facade : GameSession
+opt unknown id
+  Facade --> Ctl : throw ResourceNotFoundException
+end
+Facade -> Facade : Direction.parse(direction)
+opt unparsable / null
+  Facade --> Ctl : throw InvalidRequestException (from IllegalArgumentException)
+end
+
+== Turn execution: GameEngine.play(session, direction) ==
+Facade -> Engine : play(session, parsed)
+activate Engine
+alt session.isFinished()
+  Engine --> Facade : throw GameFinishedException
+  Facade --> Ctl : throw ConflictException
+else in progress
+  Engine -> Session : hero().position()  => from;  to = from.translate(direction)
+  alt !maze.inBounds(to)  or  !typeAt(to).isHeroWalkable()  (wall)
+    Engine --> Facade : throw IllegalMoveException
+    Facade --> Ctl : throw InvalidRequestException
+  else legal move
+    Engine -> Session : incrementTurn()
+    Engine -> Hero : moveTo(to)
+    Engine -> Engine : events.add(new HeroMoved(id, turn, from, to))
+
+    == 1. applyHeroEffects(session, to, events) ==
+    Engine -> Reg : effectFor(maze.typeAt(to))  : Optional<CellEffect>
+    opt effect present (WELL / LOOPHOLE / EXIT only)
+      Engine -> Effect : apply(session, events)
+      alt WELL
+        Effect -> LL : apply(session, "WELL", events)   (see Life Loss diagram)
+      else LOOPHOLE
+        Effect -> Session : maze().partnerOf(from)
+        Effect -> Hero : moveTo(partner)
+        Effect -> Effect : events.add(new TeleportedThroughLoophole(id, turn, from, partner))
+      else EXIT
+        Effect -> Session : finish(GameStatus.WON)
+      end
+    end
+    alt session.isFinished()  [WON via ExitEffect, or LOST via LifeLoss]
+      Engine -> Engine : return from applyHeroEffects (no contact check, no gem pickup)
+    else game still in progress
+      Engine -> Coll : resolveContact(session, events)
+      alt enemy shares the hero cell
+        Coll -> LL : apply(session, "ENEMY_CONTACT", events)
+        Coll --> Engine : true  => applyHeroEffects returns (no gem pickup)
+      else no contact
+        Coll --> Engine : false
+        Engine -> Session : gemAt(hero.position())
+        opt gem present
+          Engine -> Session : removeGemAt(pos)
+          Engine -> Hero : collectGem()  (gemsCollected++, lives++ if < MAX_LIVES)
+          Engine -> Engine : events.add(new GemCollected(id, turn, pos, lives, gems))
+        end
+      end
+    end
+
+    == 2. enemy phase (only if game still in progress) ==
+    opt !session.isFinished()
+      Engine -> Engine : moveEnemies(session)
+      loop enemies ordered by id
+        Engine -> Engine : occupied = positions of other enemies;\nctx = new MovementContext(enemy.position, hero.position, maze, occupied, random)
+        Engine -> Enemy : chooseNext(ctx)  => strategy.nextPosition(ctx)
+        Enemy --> Engine : next Position
+        opt next != null, != current, and in ctx.legalMoves()
+          Engine -> Enemy : moveTo(next)
+        end
+      end
+      Engine -> Coll : resolveContact(session, events)
+      opt enemy now on hero cell
+        Coll -> LL : apply(session, "ENEMY_CONTACT", events)
+      end
+    end
+
+    == 3. gem spawn (only if game still in progress) ==
+    opt !session.isFinished()
+      Engine -> Spawner : trySpawn(session, events)
+      Spawner -> Session : random().nextDouble()
+      opt roll < gemProbability and gems.size() < maxGems and a free FLOOR cell exists
+        Spawner -> Session : freeFloorCells(); random().nextInt(n); addGem(new Gem(at))
+        Spawner -> Spawner : events.add(new GemSpawned(id, turn, at))
+      end
+    end
+
+    == 4. end-of-game bookkeeping ==
+    opt session.isFinished()
+      Engine -> Session : markEnded(clock.instant())
+      Engine -> Engine : events.add(new GameEnded(id, turn, status, session.score(clock.instant())))
+    end
+
+    == 5. publish ALL collected events (after every state change) ==
+    loop for each DomainEvent in events (in order)
+      Engine -> Bus : publish(event)
+      Bus -> Hud : onEvent(event)   (exceptions caught and logged per observer)
+      Hud -> Hud : projections.computeIfPresent(gameId, apply)
+    end
+    Engine --> Facade : TurnResult(events, status)
+  end
+end
+deactivate Engine
+
+== Response construction ==
+Facade -> Facade : getGame(id) -> GameStateView;\nevents mapped with toEventView(): event.describe() minus gameId/turn,\nPosition/Score/Enum values converted
+Facade --> Ctl : GameMoveView(state, events)
+deactivate Facade
+Ctl -> Ctl : new GameMoveResponse(toResponse(state), events.map(toResponse))
+Ctl --> Api : 200 OK  {state, events}
+deactivate Ctl
+opt facade exception thrown above
+  AEH --> Api : 400 / 404 / 409 ProblemDetail (Spring @RestControllerAdvice)
+end
+
+== Client update ==
+Api --> Game : Observable<MoveResponse>
+Game -> State : applyMoveResponse(response)\n(state$ and events$ emit; state is authoritative)
+Game -> State : setHud(null)
+Game -> Api : getHud(gameId)
+Api -> Ctl : GET /api/games/{id}/hud
+Ctl --> Api : 200 GameHudResponse (from HudProjector.find + session.score)
+Api --> Game : GameHudModel
+Game -> State : setHud(hud)    (on failure: hudMessage set, turn stays applied)
+Game -> Game : finalize: isMoving = false
+note over Game, State
+  GameComponent template: state$ | async -> BoardComponent [state] and
+  HudComponent [state] [hud] [events]. On a move error: errorMessage is set;
+  404 -> gameUnavailable; 409 -> refreshAuthoritativeState() (GET game + GET hud).
+end note
+@enduml

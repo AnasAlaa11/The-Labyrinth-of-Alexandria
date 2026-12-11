@@ -9,11 +9,13 @@ import java.util.List;
 /** A well costs the hero one life and sends it back to the entrance. */
 public final class WellEffect implements CellEffect {
 
+    /** {@inheritDoc} */
     @Override
     public CellType appliesTo() {
         return CellType.WELL;
     }
 
+    /** {@inheritDoc} */
     @Override
     public void apply(GameSession session, List<DomainEvent> events) {
         LifeLoss.apply(session, LifeLost.WELL, events);

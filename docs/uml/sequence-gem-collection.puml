@@ -1,0 +1,92 @@
+@startuml sequence-gem-collection
+title Sequence - Gem Collection (hero steps onto a gem cell, as implemented)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam maxMessageSize 220
+autonumber
+
+actor Player
+participant "GameComponent" as Game
+participant "GameApiService" as Api
+participant "GameStateService" as State
+participant "GameController" as Ctl <<REST>>
+participant "GameFacade" as Facade
+participant "GameEngine" as Engine
+participant "CellEffectRegistry" as Reg
+participant "CollisionResolver" as Coll
+participant "GameSession" as Session
+participant "Hero" as Hero
+participant "SimpleEventBus" as Bus
+participant "HudProjector" as Hud
+participant "HudComponent /\nLivesComponent /\nGameInfoComponent" as HudUi
+participant "BoardComponent" as Board
+
+Player -> Game : arrow key / WASD  => requestMove(direction)
+Game -> Api : move(gameId, direction)
+Api -> Ctl : POST /api/games/{id}/moves
+Ctl -> Facade : move(id, direction)
+Facade -> Engine : play(session, parsedDirection)
+note right of Engine
+  Prelude identical to the Move Hero diagram:
+  validate move, incrementTurn(), hero.moveTo(to),
+  events += HeroMoved
+end note
+
+Engine -> Engine : applyHeroEffects(session, to, events)
+Engine -> Reg : effectFor(maze.typeAt(to))
+Reg --> Engine : Optional.empty()\n(gems exist only on FLOOR cells; registry holds WELL, LOOPHOLE, EXIT)
+Engine -> Session : isFinished() ? no
+Engine -> Coll : resolveContact(session, events)
+Coll -> Session : enemyAt(hero.position())
+Coll --> Engine : false  (no enemy on the hero cell)
+
+== Detection and state change ==
+Engine -> Session : gemAt(hero.position())
+Session --> Engine : Optional<Gem> present
+Engine -> Session : removeGemAt(position)   [gem removed from session.gems]
+Engine -> Hero : collectGem()
+note right of Hero
+  gemsCollected++
+  if lives < MAX_LIVES (5): lives++   <- Hero is the only class that changes lives on pickup
+  returns true if a life was granted (return value ignored by the engine)
+end note
+Engine -> Engine : events.add(new GemCollected(id, turn, position,\nhero.lives(), hero.gemsCollected()))
+
+note over Engine
+  Remainder of the turn continues unchanged: moveEnemies + resolveContact,
+  trySpawn, optional GameEnded (see Move Hero diagram).
+end note
+
+== Domain event publication (after the whole turn) ==
+loop each event of the turn, in order
+  Engine -> Bus : publish(event)
+  Bus -> Hud : onEvent(event)
+end
+Bus -> Hud : onEvent(GemCollected)
+Hud -> Hud : projections.computeIfPresent(gameId, apply):\nnew Projection(..., lives = collected.livesRemaining(),\ngems = collected.gemsCollected(), turns = collected.turn())
+Engine --> Facade : TurnResult(events, status)
+
+== Response (HTTP, request/response only) ==
+Facade -> Facade : getGame(id): hero.lives, hero.gemsCollected, gems list (picked gem absent);\ntoEventView(GemCollected): describe() -> {type:"GemCollected", turn,\ndata:{at:{x,y}, livesRemaining, gemsCollected}}
+Facade --> Ctl : GameMoveView
+Ctl --> Api : 200 {state, events}
+Api --> Game : MoveResponse
+Game -> State : applyMoveResponse(response)
+State --> HudUi : state$ / events$ emit
+State --> Board : state$ emits (gem marker no longer rendered)
+HudUi -> HudUi : LivesComponent shows state.hero.lives;\nGameInfoComponent shows state.hero.gemsCollected;\n"latest server event" shows type of the LAST event in the turn
+Game -> Api : getHud(gameId)  (GET /api/games/{id}/hud)
+Api --> Game : GameHudModel (lives/gems from projection)
+Game -> State : setHud(hud)
+note over HudUi
+  Verified: lives and gem count on screen come from state.hero (GameState),
+  not from the HUD projection; the projection also holds them but Angular
+  reads only hud.bearing and hud.levelId from it.
+end note
+
+== Alternative: gem cell also holds an enemy (hero stepped onto an enemy) ==
+note over Engine, Hero
+  resolveContact returns true first -> LifeLoss.apply(ENEMY_CONTACT);
+  applyHeroEffects returns before gemAt(): no pickup, gem stays (see Life Loss diagram).
+end note
+@enduml

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DomainEvent.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.events</a> &gt; <span class="el_source">DomainEvent.java</span></div><h1>DomainEvent.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.events;
+
+import java.lang.reflect.RecordComponent;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * An immutable fact about something that happened in a game. The engine publishes events; it never knows who
+ * listens (Observer pattern). All events are records, so they compare by value, which tests rely on.
+ */
+public interface DomainEvent {
+
+    /**
+     * Id of the game the event belongs to.
+     *
+     * @return the game id
+     */
+    String gameId();
+
+    /**
+     * Turn in which the event happened (0 for events before the first move).
+     *
+     * @return the turn number
+     */
+    int turn();
+
+    /**
+     * Short name of the event kind, used by clients to tell events apart.
+     *
+     * @return the simple class name, e.g. {@code &quot;LifeLost&quot;}
+     */
+    default String type() {
+<span class="fc" id="L33">        return getClass().getSimpleName();</span>
+    }
+
+    /**
+     * The event's data as an ordered name/value map (one entry per record component), handy for logging
+     * and for turning an event into JSON without the domain knowing about JSON.
+     *
+     * @return a new map in record-component order
+     */
+    default Map&lt;String, Object&gt; describe() {
+<span class="fc" id="L43">        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        for (RecordComponent c : getClass().getRecordComponents()) {</span>
+            try {
+<span class="fc" id="L46">                m.put(c.getName(), c.getAccessor().invoke(this));</span>
+<span class="nc" id="L47">            } catch (ReflectiveOperationException e) {</span>
+<span class="nc" id="L48">                throw new IllegalStateException(&quot;cannot read event field &quot; + c.getName(), e);</span>
+<span class="fc" id="L49">            }</span>
+        }
+<span class="fc" id="L51">        return m;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

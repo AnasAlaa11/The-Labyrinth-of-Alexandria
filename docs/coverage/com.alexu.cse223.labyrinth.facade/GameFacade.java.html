@@ -1,0 +1,326 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameFacade.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.facade</a> &gt; <span class="el_source">GameFacade.java</span></div><h1>GameFacade.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.facade;
+
+import com.alexu.cse223.labyrinth.domain.creation.GameSessionBuilder;
+import com.alexu.cse223.labyrinth.domain.creation.MazeCatalogue;
+import com.alexu.cse223.labyrinth.domain.engine.GameEngine;
+import com.alexu.cse223.labyrinth.domain.engine.TurnResult;
+import com.alexu.cse223.labyrinth.domain.events.DomainEvent;
+import com.alexu.cse223.labyrinth.domain.events.EventPublisher;
+import com.alexu.cse223.labyrinth.domain.events.GameDeleted;
+import com.alexu.cse223.labyrinth.domain.model.CellType;
+import com.alexu.cse223.labyrinth.domain.model.Direction;
+import com.alexu.cse223.labyrinth.domain.model.GameConfig;
+import com.alexu.cse223.labyrinth.domain.model.GameFinishedException;
+import com.alexu.cse223.labyrinth.domain.model.GameSession;
+import com.alexu.cse223.labyrinth.domain.model.IllegalMoveException;
+import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import com.alexu.cse223.labyrinth.domain.model.Score;
+import com.alexu.cse223.labyrinth.domain.port.GameRepository;
+import com.alexu.cse223.labyrinth.domain.strategy.LevelDefinition;
+import com.alexu.cse223.labyrinth.domain.strategy.LevelRegistry;
+import com.alexu.cse223.labyrinth.observer.HudProjector;
+import com.alexu.cse223.labyrinth.observer.HudProjector.Projection;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+public final class GameFacade {
+
+    private final MazeCatalogue mazeCatalogue;
+    private final LevelRegistry levelRegistry;
+    private final GameRepository gameRepository;
+    private final Supplier&lt;GameSessionBuilder&gt; sessionBuilderSupplier;
+    private final GameConfig gameConfig;
+    private final GameEngine gameEngine;
+    private final Clock clock;
+    private final EventPublisher eventPublisher;
+    private final HudProjector hudProjector;
+
+    /**
+     * Creates the application facade from domain and infrastructure collaborators.
+     * @param mazeCatalogue validated maze catalogue
+     * @param levelRegistry selectable difficulty definitions
+     * @param gameRepository live session store
+     * @param sessionBuilderSupplier supplier of fresh session builders
+     * @param gameConfig gem-spawn settings applied to new games
+     * @param gameEngine owner of turn execution
+     * @param clock time source for score calculations
+     * @param eventPublisher publisher for lifecycle events
+     * @param hudProjector observer-maintained HUD projection
+     */
+    public GameFacade(
+            MazeCatalogue mazeCatalogue,
+            LevelRegistry levelRegistry,
+            GameRepository gameRepository,
+            Supplier&lt;GameSessionBuilder&gt; sessionBuilderSupplier,
+            GameConfig gameConfig,
+            GameEngine gameEngine,
+            Clock clock,
+            EventPublisher eventPublisher,
+<span class="fc" id="L66">            HudProjector hudProjector) {</span>
+<span class="fc" id="L67">        this.mazeCatalogue = Objects.requireNonNull(mazeCatalogue, &quot;mazeCatalogue&quot;);</span>
+<span class="fc" id="L68">        this.levelRegistry = Objects.requireNonNull(levelRegistry, &quot;levelRegistry&quot;);</span>
+<span class="fc" id="L69">        this.gameRepository = Objects.requireNonNull(gameRepository, &quot;gameRepository&quot;);</span>
+<span class="fc" id="L70">        this.sessionBuilderSupplier = Objects.requireNonNull(sessionBuilderSupplier, &quot;sessionBuilderSupplier&quot;);</span>
+<span class="fc" id="L71">        this.gameConfig = Objects.requireNonNull(gameConfig, &quot;gameConfig&quot;);</span>
+<span class="fc" id="L72">        this.gameEngine = Objects.requireNonNull(gameEngine, &quot;gameEngine&quot;);</span>
+<span class="fc" id="L73">        this.clock = Objects.requireNonNull(clock, &quot;clock&quot;);</span>
+<span class="fc" id="L74">        this.eventPublisher = Objects.requireNonNull(eventPublisher, &quot;eventPublisher&quot;);</span>
+<span class="fc" id="L75">        this.hudProjector = Objects.requireNonNull(hudProjector, &quot;hudProjector&quot;);</span>
+<span class="fc" id="L76">    }</span>
+
+    /**
+     * Returns summaries for every maze available to new games.
+     * @return immutable maze summaries containing identifiers, names and dimensions
+     */
+    public List&lt;MazeSummary&gt; listMazes() {
+<span class="fc" id="L83">        return mazeCatalogue.all().stream()</span>
+<span class="fc" id="L84">                .map(maze -&gt; new MazeSummary(maze.id(), maze.name(), maze.width(), maze.height()))</span>
+<span class="fc" id="L85">                .toList();</span>
+    }
+
+    /**
+     * Returns every level registered with the application, in the registry's stable order.
+     *
+     * @return immutable summaries containing each level's identifier, display name and configured enemy count
+     */
+    public List&lt;LevelSummary&gt; listLevels() {
+<span class="fc" id="L94">        return levelRegistry.all().stream()</span>
+<span class="fc" id="L95">                .map(level -&gt; new LevelSummary(level.id(), level.displayName(), level.enemyCount()))</span>
+<span class="fc" id="L96">                .toList();</span>
+    }
+
+    /**
+     * Creates, stores and announces a game using the selected maze and level.
+     * @param playerName display name retained for the session
+     * @param mazeId identifier of a maze in the loaded catalogue
+     * @param levelId identifier of a registered movement level
+     * @param seed optional deterministic random seed; when absent the configured seed provider is used
+     * @return initial immutable view of the stored game
+     * @throws InvalidRequestException if a required string is blank
+     * @throws ResourceNotFoundException if the maze or level identifier is unknown
+     */
+    public GameStateView startGame(String playerName, String mazeId, String levelId, Long seed) {
+<span class="fc" id="L110">        requireText(playerName, &quot;playerName&quot;);</span>
+<span class="fc" id="L111">        requireText(mazeId, &quot;mazeId&quot;);</span>
+<span class="fc" id="L112">        requireText(levelId, &quot;level&quot;);</span>
+
+<span class="fc" id="L114">        Maze maze = mazeCatalogue.find(mazeId)</span>
+<span class="fc" id="L115">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Maze '&quot; + mazeId + &quot;' was not found&quot;));</span>
+<span class="fc" id="L116">        LevelDefinition level = levelRegistry.find(levelId)</span>
+<span class="fc" id="L117">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Level '&quot; + levelId + &quot;' was not found&quot;));</span>
+
+<span class="fc" id="L119">        String id = UUID.randomUUID().toString();</span>
+<span class="fc" id="L120">        GameSession session = Objects.requireNonNull(sessionBuilderSupplier.get(), &quot;session builder&quot;)</span>
+<span class="fc" id="L121">                .withId(id)</span>
+<span class="fc" id="L122">                .withPlayerName(playerName)</span>
+<span class="fc" id="L123">                .withMaze(maze)</span>
+<span class="fc" id="L124">                .withLevel(level)</span>
+<span class="fc" id="L125">                .withSeed(seed)</span>
+<span class="fc" id="L126">                .withConfig(gameConfig)</span>
+<span class="fc" id="L127">                .build();</span>
+<span class="fc" id="L128">        gameRepository.save(session);</span>
+<span class="fc" id="L129">        gameEngine.start(session);</span>
+<span class="fc" id="L130">        return getGame(id);</span>
+    }
+
+    /**
+     * Parses and applies one move, returning the resulting state and that turn's events.
+     * @param id identifier of the game to advance
+     * @param direction case-insensitive direction name accepted by {@link Direction#parse(String)}
+     * @return immutable state and event views after the accepted turn
+     * @throws InvalidRequestException if the direction is unknown or the move hits a wall or boundary
+     * @throws ResourceNotFoundException if the game identifier is unknown
+     * @throws ConflictException if the game has already ended
+     */
+    public GameMoveView move(String id, String direction) {
+<span class="fc" id="L143">        GameSession session = findGame(id);</span>
+        Direction parsed;
+        try {
+<span class="fc" id="L146">            parsed = Direction.parse(direction);</span>
+<span class="fc" id="L147">        } catch (IllegalArgumentException exception) {</span>
+<span class="fc" id="L148">            throw new InvalidRequestException(exception.getMessage());</span>
+<span class="fc" id="L149">        }</span>
+        TurnResult result;
+        try {
+<span class="fc" id="L152">            result = gameEngine.play(session, parsed);</span>
+<span class="fc" id="L153">        } catch (IllegalMoveException exception) {</span>
+<span class="fc" id="L154">            throw new InvalidRequestException(exception.getMessage());</span>
+<span class="fc" id="L155">        } catch (GameFinishedException exception) {</span>
+<span class="fc" id="L156">            throw new ConflictException(exception.getMessage());</span>
+<span class="fc" id="L157">        }</span>
+<span class="fc" id="L158">        return new GameMoveView(</span>
+<span class="fc" id="L159">                getGame(id),</span>
+<span class="fc" id="L160">                result.events().stream().map(GameFacade::toEventView).toList());</span>
+    }
+
+    /**
+     * Replaces a game's mutable session with a fresh session built from its original setup.
+     * @param id identifier of the game to restart
+     * @return initial state for the restarted game, retaining its resource id and seed
+     * @throws ResourceNotFoundException if the game or its previously selected level is unavailable
+     */
+    public GameStateView restart(String id) {
+<span class="fc" id="L170">        GameSession previous = findGame(id);</span>
+<span class="fc" id="L171">        LevelDefinition level = levelRegistry.find(previous.setup().levelId())</span>
+<span class="pc" id="L172">                .orElseThrow(() -&gt; new ResourceNotFoundException(</span>
+<span class="nc" id="L173">                        &quot;Level '&quot; + previous.setup().levelId() + &quot;' was not found&quot;));</span>
+<span class="fc" id="L174">        GameSession restarted = Objects.requireNonNull(sessionBuilderSupplier.get(), &quot;session builder&quot;)</span>
+<span class="fc" id="L175">                .withId(previous.id())</span>
+<span class="fc" id="L176">                .withPlayerName(previous.setup().playerName())</span>
+<span class="fc" id="L177">                .withMaze(previous.maze())</span>
+<span class="fc" id="L178">                .withLevel(level)</span>
+<span class="fc" id="L179">                .withSeed(previous.setup().seed())</span>
+<span class="fc" id="L180">                .withConfig(previous.config())</span>
+<span class="fc" id="L181">                .build();</span>
+<span class="pc bpc" id="L182" title="1 of 2 branches missed.">        if (!gameRepository.replace(restarted)) {</span>
+<span class="nc" id="L183">            throw new ResourceNotFoundException(&quot;Game '&quot; + id + &quot;' was not found&quot;);</span>
+        }
+<span class="fc" id="L185">        gameEngine.start(restarted);</span>
+<span class="fc" id="L186">        return getGame(id);</span>
+    }
+
+    /**
+     * Deletes a live session and publishes an event so observers can discard their projections.
+     * @param id identifier of the game to remove
+     * @throws ResourceNotFoundException if the game identifier is unknown
+     */
+    public void deleteGame(String id) {
+<span class="fc" id="L195">        GameSession deleted = gameRepository.deleteById(id)</span>
+<span class="fc" id="L196">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Game '&quot; + id + &quot;' was not found&quot;));</span>
+<span class="fc" id="L197">        eventPublisher.publish(new GameDeleted(deleted.id(), deleted.turn()));</span>
+<span class="fc" id="L198">    }</span>
+
+    /**
+     * Builds a read-only view of the authoritative session state for the REST boundary.
+     * @param id identifier of the game to inspect
+     * @return immutable view of the hero, maze, enemies, gems, status and turn
+     * @throws ResourceNotFoundException if the game identifier is unknown
+     */
+    public GameStateView getGame(String id) {
+<span class="fc" id="L207">        GameSession session = findGame(id);</span>
+<span class="fc" id="L208">        Maze maze = session.maze();</span>
+<span class="fc" id="L209">        return new GameStateView(</span>
+<span class="fc" id="L210">                session.id(),</span>
+<span class="fc" id="L211">                session.setup().playerName(),</span>
+<span class="fc" id="L212">                session.setup().levelId(),</span>
+<span class="fc" id="L213">                session.setup().seed(),</span>
+<span class="fc" id="L214">                session.status().name(),</span>
+<span class="fc" id="L215">                session.turn(),</span>
+                new GameStateView.HeroView(
+<span class="fc" id="L217">                        session.hero().position().x(),</span>
+<span class="fc" id="L218">                        session.hero().position().y(),</span>
+<span class="fc" id="L219">                        session.hero().lives(),</span>
+<span class="fc" id="L220">                        session.hero().gemsCollected()),</span>
+<span class="fc" id="L221">                session.enemies().stream()</span>
+<span class="fc" id="L222">                        .map(enemy -&gt; new GameStateView.EnemyView(</span>
+<span class="fc" id="L223">                                enemy.id(), toView(enemy.position())))</span>
+<span class="fc" id="L224">                        .toList(),</span>
+<span class="fc" id="L225">                session.gems().stream()</span>
+<span class="pc" id="L226">                        .map(gem -&gt; toView(gem.position()))</span>
+<span class="fc" id="L227">                        .toList(),</span>
+<span class="fc" id="L228">                toView(maze));</span>
+    }
+
+    /**
+     * Returns the current event-fed HUD projection and the session's elapsed score snapshot.
+     *
+     * @param id identifier of the game whose HUD is requested
+     * @return immutable HUD view including the level identity established by {@code GameStarted}
+     * @throws ResourceNotFoundException if the game does not exist
+     * @throws IllegalStateException if the observer has no projection for the existing game
+     */
+    public GameHudView getHud(String id) {
+<span class="fc" id="L240">        GameSession session = findGame(id);</span>
+<span class="fc" id="L241">        Projection projection = hudProjector.find(id)</span>
+<span class="fc" id="L242">                .orElseThrow(() -&gt; new IllegalStateException(&quot;HUD projection is missing for game '&quot; + id + &quot;'&quot;));</span>
+<span class="fc" id="L243">        Score score = session.score(clock.instant());</span>
+<span class="fc" id="L244">        return new GameHudView(</span>
+<span class="fc" id="L245">                projection.gameId(),</span>
+<span class="fc" id="L246">                projection.playerName(),</span>
+<span class="fc" id="L247">                projection.levelId(),</span>
+<span class="fc" id="L248">                projection.status(),</span>
+<span class="fc" id="L249">                projection.lives(),</span>
+<span class="fc" id="L250">                toView(projection.position()),</span>
+<span class="fc" id="L251">                projection.bearing(),</span>
+<span class="fc" id="L252">                projection.gems(),</span>
+<span class="fc" id="L253">                projection.turns(),</span>
+                new GameHudView.ScoreView(
+<span class="fc" id="L255">                        score.gemsCollected(),</span>
+<span class="fc" id="L256">                        score.turns(),</span>
+<span class="fc" id="L257">                        score.livesRemaining(),</span>
+<span class="fc" id="L258">                        score.elapsed().toSeconds()));</span>
+    }
+
+    private static GameEventView toEventView(DomainEvent event) {
+<span class="fc" id="L262">        Map&lt;String, Object&gt; data = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L263">        event.describe().forEach((key, value) -&gt; {</span>
+<span class="fc bfc" id="L264" title="All 4 branches covered.">            if (!key.equals(&quot;gameId&quot;) &amp;&amp; !key.equals(&quot;turn&quot;)) {</span>
+<span class="fc" id="L265">                data.put(key, toEventValue(value));</span>
+            }
+<span class="fc" id="L267">        });</span>
+<span class="fc" id="L268">        return new GameEventView(event.type(), event.turn(), data);</span>
+    }
+
+    private static Object toEventValue(Object value) {
+<span class="pc bpc" id="L272" title="1 of 2 branches missed.">        if (value instanceof Position position) {</span>
+            // LinkedHashMap, not Map.of: Map.of has a per-JVM random order, which would make the JSON
+            // key order (&quot;x&quot; before &quot;y&quot;) change between runs.
+<span class="fc" id="L275">            Map&lt;String, Object&gt; point = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L276">            point.put(&quot;x&quot;, position.x());</span>
+<span class="fc" id="L277">            point.put(&quot;y&quot;, position.y());</span>
+<span class="fc" id="L278">            return point;</span>
+        }
+<span class="nc bnc" id="L280" title="All 2 branches missed.">        if (value instanceof Score score) {</span>
+<span class="nc" id="L281">            Map&lt;String, Object&gt; result = new LinkedHashMap&lt;&gt;();</span>
+<span class="nc" id="L282">            result.put(&quot;gemsCollected&quot;, score.gemsCollected());</span>
+<span class="nc" id="L283">            result.put(&quot;turns&quot;, score.turns());</span>
+<span class="nc" id="L284">            result.put(&quot;livesRemaining&quot;, score.livesRemaining());</span>
+<span class="nc" id="L285">            result.put(&quot;elapsedSeconds&quot;, score.elapsed().toSeconds());</span>
+<span class="nc" id="L286">            return result;</span>
+        }
+<span class="nc bnc" id="L288" title="All 2 branches missed.">        if (value instanceof Enum&lt;?&gt; enumValue) {</span>
+<span class="nc" id="L289">            return enumValue.name();</span>
+        }
+<span class="nc bnc" id="L291" title="All 2 branches missed.">        if (value instanceof List&lt;?&gt; values) {</span>
+<span class="nc" id="L292">            return values.stream().map(GameFacade::toEventValue).toList();</span>
+        }
+<span class="nc" id="L294">        return value;</span>
+    }
+
+    private GameSession findGame(String id) {
+<span class="fc" id="L298">        return gameRepository.findById(id)</span>
+<span class="fc" id="L299">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Game '&quot; + id + &quot;' was not found&quot;));</span>
+    }
+
+    private static GameStateView.PositionView toView(Position position) {
+<span class="fc" id="L303">        return new GameStateView.PositionView(position.x(), position.y());</span>
+    }
+
+    private static GameStateView.MazeView toView(Maze maze) {
+<span class="fc" id="L307">        List&lt;List&lt;String&gt;&gt; tiles = new ArrayList&lt;&gt;(maze.height());</span>
+<span class="fc bfc" id="L308" title="All 2 branches covered.">        for (int y = 0; y &lt; maze.height(); y++) {</span>
+<span class="fc" id="L309">            List&lt;String&gt; row = new ArrayList&lt;&gt;(maze.width());</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">            for (int x = 0; x &lt; maze.width(); x++) {</span>
+<span class="fc" id="L311">                CellType cellType = maze.typeAt(new Position(x, y));</span>
+<span class="fc" id="L312">                row.add(cellType.name());</span>
+            }
+<span class="fc" id="L314">            tiles.add(List.copyOf(row));</span>
+        }
+<span class="fc" id="L316">        return new GameStateView.MazeView(</span>
+<span class="fc" id="L317">                maze.id(), maze.name(), maze.width(), maze.height(), List.copyOf(tiles));</span>
+    }
+
+    private static void requireText(String value, String field) {
+<span class="fc bfc" id="L321" title="All 4 branches covered.">        if (value == null || value.isBlank()) {</span>
+<span class="fc" id="L322">            throw new InvalidRequestException(field + &quot; must not be blank&quot;);</span>
+        }
+<span class="fc" id="L324">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

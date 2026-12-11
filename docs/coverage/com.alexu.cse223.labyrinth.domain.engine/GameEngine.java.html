@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameEngine.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=٤;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">The Labyrinth of Alexandria - Server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.engine</a> &gt; <span class="el_source">GameEngine.java</span></div><h1>GameEngine.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.engine;
+
+import com.alexu.cse223.labyrinth.domain.events.DomainEvent;
+import com.alexu.cse223.labyrinth.domain.events.EventPublisher;
+import com.alexu.cse223.labyrinth.domain.events.GameEnded;
+import com.alexu.cse223.labyrinth.domain.events.GameStarted;
+import com.alexu.cse223.labyrinth.domain.events.GemCollected;
+import com.alexu.cse223.labyrinth.domain.events.HeroMoved;
+import com.alexu.cse223.labyrinth.domain.model.Direction;
+import com.alexu.cse223.labyrinth.domain.model.Enemy;
+import com.alexu.cse223.labyrinth.domain.model.GameSession;
+import com.alexu.cse223.labyrinth.domain.model.IllegalMoveException;
+import com.alexu.cse223.labyrinth.domain.model.GameFinishedException;
+import com.alexu.cse223.labyrinth.domain.model.MovementContext;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * The single owner of the turn rules. One accepted move runs, in this order:
+ * (1) hero moves, (2) effects of the new cell, (3) contact check, gem pick-up, (4) every enemy moves one cell
+ * (in id order), (5) contact re-check, (6) gem spawn trial, (7) events are published.
+ * If the game ends in step 2 or 3 the turn stops there: no enemy moves and no gem spawns (decision D-14).
+ * The engine only knows the {@link EventPublisher} interface; it has no idea who displays the events.
+ */
+public final class GameEngine {
+
+    private final CellEffectRegistry effects;
+    private final GemSpawner spawner;
+    private final CollisionResolver collisions;
+    private final EventPublisher publisher;
+    private final Clock clock;
+
+    /**
+     * Creates an engine from its collaborators (all injected, so tests can replace any of them).
+     *
+     * @param effects    effect of each cell type
+     * @param spawner    gem spawning rule
+     * @param collisions hero-enemy contact rule
+     * @param publisher  where events are published
+     * @param clock      time source for the end time and the elapsed time of the score
+     */
+    public GameEngine(CellEffectRegistry effects, GemSpawner spawner, CollisionResolver collisions,
+<span class="fc" id="L49">                      EventPublisher publisher, Clock clock) {</span>
+<span class="fc" id="L50">        this.effects = Objects.requireNonNull(effects, &quot;effects&quot;);</span>
+<span class="fc" id="L51">        this.spawner = Objects.requireNonNull(spawner, &quot;spawner&quot;);</span>
+<span class="fc" id="L52">        this.collisions = Objects.requireNonNull(collisions, &quot;collisions&quot;);</span>
+<span class="fc" id="L53">        this.publisher = Objects.requireNonNull(publisher, &quot;publisher&quot;);</span>
+<span class="fc" id="L54">        this.clock = Objects.requireNonNull(clock, &quot;clock&quot;);</span>
+<span class="fc" id="L55">    }</span>
+
+    /**
+     * Announces a new game by publishing {@link GameStarted}, so observers (the HUD) get their initial values.
+     * Call it once, right after the session is created.
+     *
+     * @param session the new game
+     */
+    public void start(GameSession session) {
+<span class="fc" id="L64">        Objects.requireNonNull(session, &quot;session&quot;);</span>
+<span class="fc" id="L65">        publisher.publish(new GameStarted(session.id(), 0, session.setup().playerName(),</span>
+<span class="fc" id="L66">                session.setup().mazeId(), session.setup().levelId(), session.setup().seed(),</span>
+<span class="fc" id="L67">                session.hero().position(), session.hero().lives(), session.maze().exits()));</span>
+<span class="fc" id="L68">    }</span>
+
+    /**
+     * Plays one turn.
+     *
+     * @param session   the game
+     * @param direction where the hero tries to go
+     * @return the events of the turn and the status after it
+     * @throws NullPointerException  if {@code session} or {@code direction} is {@code null}
+     * @throws GameFinishedException if the game is already WON or LOST
+     * @throws IllegalMoveException  if the target cell is off the grid or a wall; in that case nothing changes,
+     *                               no turn is counted and no random number is drawn
+     */
+    public TurnResult play(GameSession session, Direction direction) {
+<span class="fc" id="L82">        Objects.requireNonNull(session, &quot;session&quot;);</span>
+<span class="fc" id="L83">        Objects.requireNonNull(direction, &quot;direction&quot;);</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        if (session.isFinished()) {</span>
+<span class="fc" id="L85">            throw new GameFinishedException(session.id(), session.status());</span>
+        }
+<span class="fc" id="L87">        Position from = session.hero().position();</span>
+<span class="fc" id="L88">        Position to = from.translate(direction);</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (!session.maze().inBounds(to)) {</span>
+<span class="fc" id="L90">            throw new IllegalMoveException(&quot;cannot move &quot; + direction + &quot; from &quot; + from + &quot;: edge of the maze&quot;);</span>
+        }
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        if (!session.maze().typeAt(to).isHeroWalkable()) {</span>
+<span class="fc" id="L93">            throw new IllegalMoveException(&quot;cannot move &quot; + direction + &quot; from &quot; + from + &quot;: wall&quot;);</span>
+        }
+
+<span class="fc" id="L96">        List&lt;DomainEvent&gt; events = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L97">        int turn = session.incrementTurn();</span>
+<span class="fc" id="L98">        session.hero().moveTo(to);</span>
+<span class="fc" id="L99">        events.add(new HeroMoved(session.id(), turn, from, to));</span>
+
+<span class="fc" id="L101">        applyHeroEffects(session, to, events);</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (!session.isFinished()) {</span>
+<span class="fc" id="L103">            moveEnemies(session);</span>
+<span class="fc" id="L104">            collisions.resolveContact(session, events);</span>
+        }
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        if (!session.isFinished()) {</span>
+<span class="fc" id="L107">            spawner.trySpawn(session, events);</span>
+        }
+<span class="fc bfc" id="L109" title="All 2 branches covered.">        if (session.isFinished()) {</span>
+<span class="fc" id="L110">            session.markEnded(clock.instant());</span>
+<span class="fc" id="L111">            events.add(new GameEnded(session.id(), turn, session.status(), session.score(clock.instant())));</span>
+        }
+<span class="fc" id="L113">        events.forEach(publisher::publish);</span>
+<span class="fc" id="L114">        return new TurnResult(events, session.status());</span>
+    }
+
+    private void applyHeroEffects(GameSession s, Position stepped, List&lt;DomainEvent&gt; events) {
+<span class="fc" id="L118">        effects.effectFor(s.maze().typeAt(stepped)).ifPresent(e -&gt; e.apply(s, events));</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">        if (s.isFinished()) {</span>
+<span class="fc" id="L120">            return;</span>
+        }
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        if (collisions.resolveContact(s, events)) {</span>
+<span class="fc" id="L123">            return;</span>
+        }
+<span class="fc" id="L125">        Position now = s.hero().position();</span>
+<span class="fc" id="L126">        s.gemAt(now).ifPresent(g -&gt; {</span>
+<span class="fc" id="L127">            s.removeGemAt(now);</span>
+<span class="fc" id="L128">            s.hero().collectGem();</span>
+<span class="fc" id="L129">            events.add(new GemCollected(s.id(), s.turn(), now, s.hero().lives(), s.hero().gemsCollected()));</span>
+<span class="fc" id="L130">        });</span>
+<span class="fc" id="L131">    }</span>
+
+    private void moveEnemies(GameSession s) {
+<span class="fc" id="L134">        List&lt;Enemy&gt; ordered = new ArrayList&lt;&gt;(s.enemies());</span>
+<span class="fc" id="L135">        ordered.sort(Comparator.comparingInt(Enemy::id));</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">        for (Enemy enemy : ordered) {</span>
+<span class="fc" id="L137">            Set&lt;Position&gt; occupied = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">            for (Enemy other : ordered) {</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">                if (other != enemy) {</span>
+<span class="fc" id="L140">                    occupied.add(other.position());</span>
+                }
+<span class="fc" id="L142">            }</span>
+<span class="fc" id="L143">            MovementContext ctx = new MovementContext(enemy.position(), s.hero().position(),</span>
+<span class="fc" id="L144">                    s.maze(), occupied, s.random());</span>
+<span class="fc" id="L145">            Position next = enemy.chooseNext(ctx);</span>
+<span class="pc bpc" id="L146" title="1 of 6 branches missed.">            if (next != null &amp;&amp; !next.equals(enemy.position()) &amp;&amp; ctx.legalMoves().contains(next)) {</span>
+<span class="fc" id="L147">                enemy.moveTo(next);</span>
+            }
+<span class="fc" id="L149">        }</span>
+<span class="fc" id="L150">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
