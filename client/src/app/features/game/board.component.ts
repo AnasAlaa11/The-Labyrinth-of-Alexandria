@@ -3,6 +3,15 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { Direction } from '../../core/models/direction.model';
 import { GameState, MazeCellType } from '../../core/models/game-state.model';
 
+type WallEdge = 'north' | 'east' | 'south' | 'west';
+
+const WALL_EDGE_OFFSETS: Record<WallEdge, readonly [number, number]> = {
+  north: [0, -1],
+  east: [1, 0],
+  south: [0, 1],
+  west: [-1, 0]
+};
+
 @Component({
   selector: 'app-board',
   standalone: true,
@@ -28,15 +37,20 @@ export class BoardComponent {
     return this.state.gems.some(gem => gem.x === x && gem.y === y);
   }
 
-  tileSymbol(tile: MazeCellType): string {
-    switch (tile) {
-      case 'ENTRANCE': return 'IN';
-      case 'EXIT': return 'OUT';
-      case 'WELL': return '↓';
-      case 'LOOPHOLE': return '◎';
-      case 'WALL': return '';
-      default: return '';
+  /**
+   * Adds a visual edge to a wall side only when the adjacent server tile is
+   * traversable. This is presentation-only: it never changes tile type or
+   * movement semantics. Out-of-bounds neighbors are treated as closed edges.
+   */
+  isWallEdge(x: number, y: number, edge: WallEdge): boolean {
+    const tiles = this.state.maze.tiles;
+    if (tiles[y]?.[x] !== 'WALL') {
+      return false;
     }
+
+    const [dx, dy] = WALL_EDGE_OFFSETS[edge];
+    const neighbor = tiles[y + dy]?.[x + dx];
+    return neighbor !== undefined && neighbor !== 'WALL';
   }
 
   cellDescription(tile: MazeCellType, x: number, y: number): string {

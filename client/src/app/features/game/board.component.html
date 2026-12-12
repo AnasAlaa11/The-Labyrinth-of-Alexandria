@@ -9,9 +9,11 @@
   </div>
 
   <div class="board-viewport">
-    <div class="maze-board" [style.--maze-columns]="state.maze.width">
-      <div class="maze-row" *ngFor="let row of state.maze.tiles; let y = index"
-        [style.gridTemplateColumns]="'repeat(' + state.maze.width + ', minmax(0, 1fr))'">
+    <div class="maze-board"
+      [style.--maze-columns]="state.maze.width"
+      [attr.data-maze-width]="state.maze.width"
+      [attr.data-maze-height]="state.maze.height">
+      <div class="maze-row" *ngFor="let row of state.maze.tiles; let y = index">
         <div *ngFor="let tile of row; let x = index"
           class="maze-cell"
           [class.cell--wall]="tile === 'WALL'"
@@ -21,12 +23,30 @@
           [class.cell--well]="tile === 'WELL'"
           [class.cell--loophole]="tile === 'LOOPHOLE'"
           [class.cell--occupied]="isHero(x, y) || isEnemy(x, y) || isGem(x, y)"
+          [class.wall-edge--north]="isWallEdge(x, y, 'north')"
+          [class.wall-edge--east]="isWallEdge(x, y, 'east')"
+          [class.wall-edge--south]="isWallEdge(x, y, 'south')"
+          [class.wall-edge--west]="isWallEdge(x, y, 'west')"
+          [style.--masonry-shift-x]="((x * 19 + y * 7) % 72) + 'px'"
+          [style.--masonry-shift-y]="((x * 13 + y * 11) % 48) + 'px'"
+          [style.--marble-shift-x]="((x * 23 + y * 7) % 74) + 'px'"
+          [style.--marble-shift-y]="((x * 11 + y * 17) % 74) + 'px'"
+          [attr.data-x]="x"
+          [attr.data-y]="y"
+          [attr.data-tile]="tile"
           [attr.aria-label]="cellDescription(tile, x, y)"
           [attr.title]="cellDescription(tile, x, y)">
-          <span class="terrain-mark" *ngIf="tileSymbol(tile)">{{ tileSymbol(tile) }}</span>
-          <span class="gem-marker" *ngIf="isGem(x, y)" aria-hidden="true">◆</span>
-          <span class="enemy-marker" *ngIf="isEnemy(x, y)" aria-hidden="true">E</span>
-          <span class="hero-marker" *ngIf="isHero(x, y)" aria-hidden="true">✦</span>
+          <div class="maze-cell__environment" aria-hidden="true">
+            <span *ngIf="tile === 'ENTRANCE'" class="terrain-detail terrain-detail--entrance"></span>
+            <span *ngIf="tile === 'EXIT'" class="terrain-detail terrain-detail--exit"></span>
+            <span *ngIf="tile === 'WELL'" class="terrain-detail terrain-detail--well"></span>
+            <span *ngIf="tile === 'LOOPHOLE'" class="terrain-detail terrain-detail--loophole"></span>
+          </div>
+          <div class="maze-cell__markers">
+            <span class="gem-marker" *ngIf="isGem(x, y)" aria-hidden="true">◆</span>
+            <span class="enemy-marker" *ngIf="isEnemy(x, y)" aria-hidden="true">E</span>
+            <span class="hero-marker" *ngIf="isHero(x, y)" aria-hidden="true">✦</span>
+          </div>
         </div>
       </div>
     </div>
