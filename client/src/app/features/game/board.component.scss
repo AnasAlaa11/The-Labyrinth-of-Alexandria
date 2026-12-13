@@ -7,7 +7,13 @@ h2 { margin: 7px 0 4px; color: #e9e9de; font: 600 19px 'Space Grotesk', sans-ser
 .board-heading p span { padding: 0 3px; color: #b9a074; }
 .map-stamp { margin-top: 7px; padding: 6px 8px; border: 1px solid rgba(146,163,149,.18); border-radius: 3px; color: #84968d; font: 8px 'DM Mono', monospace; letter-spacing: .09em; }
 
-/* The scene is intentionally self-contained inside the existing board viewport. */
+/*
+ * Maze world — "Warm Sandstone & Aged Marble".
+ * Strict orthographic top-down. Every texture is anchored to the global cell
+ * grid (via --px/--py, the cell's column/row modulo the 8-cell texture sheet),
+ * so masonry courses and paving seams continue unbroken across cell borders.
+ * The scene is intentionally self-contained inside the existing board viewport.
+ */
 .board-viewport {
   width: 100%;
   max-height: min(78vh, 820px);
@@ -27,33 +33,56 @@ h2 { margin: 7px 0 4px; color: #e9e9de; font: 600 19px 'Space Grotesk', sans-ser
 }
 
 .maze-board {
-  --maze-cell-size: clamp(26px, calc(min(760px, 100vw - 112px) / var(--maze-columns)), 48px);
+  --maze-cell-raw: clamp(26px, calc(min(760px, 100vw - 112px) / var(--maze-columns)), 48px);
+  --maze-cell-size: var(--maze-cell-raw);
+  --wall-ink: #3a2610;
+  --shade: 58, 34, 10;
+  --ink-line: max(2px, calc(var(--maze-cell-size) * .06));
+  --bevel: max(1.5px, calc(var(--maze-cell-size) * .06));
+  --corner-radius: calc(var(--maze-cell-size) * .34);
   display: flex;
   flex-direction: column;
   width: max-content;
   min-width: max-content;
   max-width: none;
   margin: 0 auto;
-  padding: 7px;
-  gap: 3px;
-  border: 1px solid rgba(175, 160, 119, .2);
-  border-radius: 5px;
-  background:
-    linear-gradient(135deg, rgba(122, 112, 82, .12), transparent 32%),
-    linear-gradient(180deg, rgba(5, 14, 17, .96), rgba(12, 24, 26, .98));
-  box-shadow: 0 12px 24px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(210, 195, 155, .08);
+  border-radius: 3px;
+  /* Warm ambient field: edge vignette plus two staggered lattices of soft torch pools. */
+  background-color: #cbb27a;
+  background-image:
+    radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 54%, rgba(56, 32, 8, .36) 100%),
+    radial-gradient(circle at 50% 50%, rgba(255, 228, 150, .66), rgba(255, 228, 150, 0) 62%),
+    radial-gradient(circle at 50% 50%, rgba(255, 200, 110, .42), rgba(255, 200, 110, 0) 60%);
+  background-repeat: no-repeat, repeat, repeat;
+  background-size:
+    100% 100%,
+    calc(var(--maze-cell-size) * 7) calc(var(--maze-cell-size) * 7),
+    calc(var(--maze-cell-size) * 11) calc(var(--maze-cell-size) * 11);
+  background-position:
+    0 0,
+    calc(var(--maze-cell-size) * 1.5) calc(var(--maze-cell-size) * 2),
+    calc(var(--maze-cell-size) * -3) calc(var(--maze-cell-size) * 4);
+  box-shadow: 0 0 0 3px #2a1b0b, 0 0 0 4px rgba(214, 178, 100, .28), 0 16px 30px rgba(0, 0, 0, .5);
+}
+
+/* Whole-pixel cells keep adjacent wall faces flush; fractional sizes would show hairline seams. */
+@supports (width: round(down, 10.5px, 1px)) {
+  .maze-board {
+    --maze-cell-size: round(down, var(--maze-cell-raw), 1px);
+  }
 }
 
 @supports (width: 1cqi) {
   .maze-board {
-    --maze-cell-size: clamp(26px, calc(min(760px, 100cqi - 60px) / var(--maze-columns)), 48px);
+    --maze-cell-raw: clamp(26px, calc(min(760px, 100cqi - 8px) / var(--maze-columns)), 48px);
   }
 }
 
 .maze-row {
   display: grid;
+  flex: none;
   grid-template-columns: repeat(var(--maze-columns), var(--maze-cell-size));
-  gap: 3px;
+  gap: 0;
 }
 
 .maze-cell {
@@ -63,19 +92,18 @@ h2 { margin: 7px 0 4px; color: #e9e9de; font: 600 19px 'Space Grotesk', sans-ser
   height: var(--maze-cell-size);
   min-width: var(--maze-cell-size);
   aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 3px;
   isolation: isolate;
-  contain: paint;
-  background: #142326;
+  contain: layout style;
 }
 
+/* Terrain layer: owns every pixel of environment art. Stacking: markers (z-index 3) sit above it. */
 .maze-cell__environment {
+  --sheet: calc(var(--maze-cell-size) * 8);
+  --sheet-x: calc(var(--px, 0) * var(--maze-cell-size) * -1);
+  --sheet-y: calc(var(--py, 0) * var(--maze-cell-size) * -1);
   position: absolute;
   z-index: 0;
   inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
   pointer-events: none;
 }
 
@@ -86,212 +114,112 @@ h2 { margin: 7px 0 4px; color: #e9e9de; font: 600 19px 'Space Grotesk', sans-ser
   pointer-events: none;
 }
 
-/* One logical WALL tile can expose several different edges according to its neighbors. */
-.cell--wall {
-  --wall-edge-north: transparent;
-  --wall-edge-east: transparent;
-  --wall-edge-south: transparent;
-  --wall-edge-west: transparent;
-  --wall-shadow-north: transparent;
-  --wall-shadow-east: transparent;
-  --wall-shadow-south: transparent;
-  --wall-shadow-west: transparent;
-}
-
-.cell--wall .maze-cell__environment {
-  background-color: #35423f;
-  background-image:
-    linear-gradient(146deg, rgba(211, 195, 151, .1), transparent 43%, rgba(0, 0, 0, .22)),
-    url('/assets/game/maze/wall-masonry.svg'),
-    linear-gradient(155deg, #4b5550 0%, #37443f 42%, #202e2e 100%);
-  background-size: auto, 72px 48px, auto;
-  background-position: 0 0, var(--masonry-shift-x, 0px) var(--masonry-shift-y, 0px), 0 0;
-  box-shadow:
-    inset 0 2px 0 var(--wall-edge-north),
-    inset -2px 0 0 var(--wall-edge-east),
-    inset 0 -2px 0 var(--wall-edge-south),
-    inset 2px 0 0 var(--wall-edge-west),
-    inset 0 4px 5px -4px var(--wall-shadow-north),
-    inset -4px 0 5px -4px var(--wall-shadow-east),
-    inset 0 -4px 5px -4px var(--wall-shadow-south),
-    inset 4px 0 5px -4px var(--wall-shadow-west),
-    inset 0 0 0 1px rgba(210, 197, 162, .12),
-    inset 0 5px 9px rgba(0, 0, 0, .28);
-}
-
-.cell--wall .maze-cell__environment::before {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  border: 1px solid rgba(202, 190, 154, .12);
-  border-radius: 2px;
-  background: linear-gradient(145deg, rgba(225, 209, 167, .04), transparent 58%);
-}
-
-.cell--wall .maze-cell__environment::after {
-  content: '';
-  position: absolute;
-  right: 8%;
-  bottom: 8%;
-  width: 23%;
-  height: 17%;
-  border-radius: 50%;
-  background: rgba(9, 29, 29, .2);
-  filter: blur(2px);
-}
-
-.wall-edge--north { --wall-edge-north: rgba(218, 196, 145, .48); --wall-shadow-north: rgba(5, 15, 17, .65); }
-.wall-edge--east { --wall-edge-east: rgba(8, 17, 18, .74); --wall-shadow-east: rgba(4, 13, 15, .62); }
-.wall-edge--south { --wall-edge-south: rgba(7, 16, 17, .78); --wall-shadow-south: rgba(3, 12, 13, .7); }
-.wall-edge--west { --wall-edge-west: rgba(201, 182, 138, .38); --wall-shadow-west: rgba(7, 17, 18, .48); }
-
-.cell--floor .maze-cell__environment {
-  background-color: #263b3b;
-  background-image:
-    radial-gradient(ellipse at 24% 18%, rgba(176, 165, 128, .1), transparent 42%),
-    linear-gradient(135deg, rgba(194, 184, 148, .06), transparent 46%, rgba(4, 20, 22, .22)),
-    url('/assets/game/maze/marble-surface.svg'),
-    linear-gradient(145deg, #344644 0%, #253937 54%, #1c2d2f 100%);
-  background-size: auto, auto, 74px 74px, auto;
-  background-position: 0 0, 0 0, var(--marble-shift-x, 0px) var(--marble-shift-y, 0px), 0 0;
-  box-shadow: inset 0 0 0 1px rgba(183, 185, 151, .13), inset 0 1px 4px rgba(0, 0, 0, .14);
-}
-
-.cell--floor .maze-cell__environment::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 78% 76%, rgba(8, 39, 40, .2), transparent 45%);
-}
-
-/* Special terrain keeps the underlying server meaning while using icon-free, original scenery. */
-.cell--entrance .maze-cell__environment {
-  background-color: #374a43;
-  background-image:
-    radial-gradient(ellipse at 50% 42%, rgba(217, 166, 91, .25), transparent 56%),
-    url('/assets/game/maze/marble-surface.svg'),
-    linear-gradient(145deg, #4d5c4f, #263b38 72%);
-  background-size: auto, 74px 74px, auto;
-  background-position: 0 0, var(--marble-shift-x, 0px) var(--marble-shift-y, 0px), 0 0;
-  box-shadow: inset 0 0 0 1px rgba(211, 170, 103, .36), inset 0 0 14px rgba(7, 18, 17, .45);
-}
-
-.cell--exit .maze-cell__environment {
-  background-color: #2a4039;
-  background-image:
-    radial-gradient(circle at 50% 50%, rgba(211, 177, 104, .25), transparent 55%),
-    url('/assets/game/maze/marble-surface.svg'),
-    linear-gradient(145deg, #45594b, #1d3330);
-  background-size: auto, 74px 74px, auto;
-  background-position: 0 0, var(--marble-shift-x, 0px) var(--marble-shift-y, 0px), 0 0;
-  box-shadow: inset 0 0 0 1px rgba(181, 183, 127, .4), inset 0 0 13px rgba(7, 20, 17, .48);
-}
-
-.cell--well .maze-cell__environment {
-  background-color: #1c373b;
-  background-image:
-    radial-gradient(circle at 50% 50%, rgba(83, 145, 139, .26), transparent 58%),
-    url('/assets/game/maze/marble-surface.svg'),
-    linear-gradient(145deg, #304747, #192d34);
-  background-size: auto, 74px 74px, auto;
-  background-position: 0 0, var(--marble-shift-x, 0px) var(--marble-shift-y, 0px), 0 0;
-  box-shadow: inset 0 0 0 1px rgba(110, 165, 155, .36), inset 0 0 14px rgba(0, 8, 12, .55);
-}
-
+/* ───────── Walkable terrain: continuous paving with contact shadows from touching walls ───────── */
+.cell--floor .maze-cell__environment,
+.cell--entrance .maze-cell__environment,
+.cell--exit .maze-cell__environment,
+.cell--well .maze-cell__environment,
 .cell--loophole .maze-cell__environment {
-  background-color: #25403e;
   background-image:
-    radial-gradient(circle at 48% 46%, rgba(73, 154, 142, .25), transparent 57%),
-    url('/assets/game/maze/marble-surface.svg'),
-    linear-gradient(145deg, #3b5650, #1a3030);
-  background-size: auto, 74px 74px, auto;
-  background-position: 0 0, var(--marble-shift-x, 0px) var(--marble-shift-y, 0px), 0 0;
-  box-shadow: inset 0 0 0 1px rgba(107, 177, 158, .36), inset 0 0 12px rgba(0, 12, 14, .55);
+    var(--g-ne, none), var(--g-nw, none), var(--g-se, none), var(--g-sw, none),
+    var(--g-n, none), var(--g-w, none), var(--g-e, none), var(--g-s, none),
+    var(--g-detail, none),
+    url('/assets/game/maze/marble-paving.svg');
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat;
+  background-size:
+    100% 100%, 100% 100%, 100% 100%, 100% 100%,
+    100% 100%, 100% 100%, 100% 100%, 100% 100%,
+    200% 200%,
+    var(--sheet) var(--sheet);
+  background-position:
+    0 0, 0 0, 0 0, 0 0,
+    0 0, 0 0, 0 0, 0 0,
+    var(--detail-pos, 0 0),
+    var(--sheet-x) var(--sheet-y);
 }
 
+.floor-shade--north { --g-n: linear-gradient(to bottom, rgba(var(--shade), .5) 0, rgba(var(--shade), .22) 15%, rgba(var(--shade), 0) 50%); }
+.floor-shade--west { --g-w: linear-gradient(to right, rgba(var(--shade), .38) 0, rgba(var(--shade), .14) 16%, rgba(var(--shade), 0) 42%); }
+.floor-shade--east { --g-e: linear-gradient(to left, rgba(var(--shade), .24) 0, rgba(var(--shade), 0) 30%); }
+.floor-shade--south { --g-s: linear-gradient(to top, rgba(var(--shade), .2) 0, rgba(var(--shade), 0) 26%); }
+.floor-corner--ne { --g-ne: radial-gradient(circle at 100% 0, rgba(var(--shade), .36), rgba(var(--shade), 0) 54%); }
+.floor-corner--nw { --g-nw: radial-gradient(circle at 0 0, rgba(var(--shade), .4), rgba(var(--shade), 0) 54%); }
+.floor-corner--se { --g-se: radial-gradient(circle at 100% 100%, rgba(var(--shade), .2), rgba(var(--shade), 0) 50%); }
+.floor-corner--sw { --g-sw: radial-gradient(circle at 0 100%, rgba(var(--shade), .26), rgba(var(--shade), 0) 50%); }
+
+.floor-detail--1 { --g-detail: url('/assets/game/maze/floor-details.svg'); --detail-pos: 0 0; }
+.floor-detail--2 { --g-detail: url('/assets/game/maze/floor-details.svg'); --detail-pos: 100% 0; }
+.floor-detail--3 { --g-detail: url('/assets/game/maze/floor-details.svg'); --detail-pos: 0 100%; }
+.floor-detail--4 { --g-detail: url('/assets/game/maze/floor-details.svg'); --detail-pos: 100% 100%; }
+
+/* ───────── Walls: one connected masonry structure ─────────
+ * A wall face fills its whole cell, so neighbouring walls merge without gaps.
+ * Only sides that face walkable terrain (wall-edge--*) or the outside of the map
+ * (wall-void--*) get an outline and bevel, so joined sides never double up.
+ * Convex corners round off (wall-round--*); junction nodes get a capstone. */
+.cell--wall .maze-cell__environment {
+  inset: var(--o-n, -.5px) var(--o-e, -.5px) var(--o-s, -.5px) var(--o-w, -.5px);
+  border-style: solid;
+  border-color: var(--wall-ink);
+  border-width: var(--bw-n, 0px) var(--bw-e, 0px) var(--bw-s, 0px) var(--bw-w, 0px);
+  border-radius: var(--r-nw, 0) var(--r-ne, 0) var(--r-se, 0) var(--r-sw, 0);
+  background-color: #d8ad5f;
+  /* Only grid-anchored texture here: any per-cell gradient would restart at every joint and show seams. */
+  background-image: url('/assets/game/maze/wall-masonry.svg');
+  background-repeat: repeat;
+  background-origin: border-box;
+  background-size: var(--sheet) var(--sheet);
+  background-position: var(--sheet-x) var(--sheet-y);
+  box-shadow:
+    inset 0 var(--bv-n, 0px) 0 0 rgba(255, 244, 206, .8),
+    inset var(--bv-w, 0px) 0 0 0 rgba(255, 244, 206, .55),
+    inset 0 calc(var(--bv-s, 0px) * -1) 0 0 rgba(122, 76, 20, .5),
+    inset calc(var(--bv-e, 0px) * -1) 0 0 0 rgba(122, 76, 20, .5);
+}
+
+.wall-edge--north { --o-n: 0px; --bw-n: var(--ink-line); --bv-n: var(--bevel); }
+.wall-edge--east { --o-e: 0px; --bw-e: var(--ink-line); --bv-e: var(--bevel); }
+.wall-edge--south { --o-s: 0px; --bw-s: var(--ink-line); --bv-s: var(--bevel); }
+.wall-edge--west { --o-w: 0px; --bw-w: var(--ink-line); --bv-w: var(--bevel); }
+.wall-void--north { --o-n: 0px; --bw-n: var(--ink-line); }
+.wall-void--east { --o-e: 0px; --bw-e: var(--ink-line); }
+.wall-void--south { --o-s: 0px; --bw-s: var(--ink-line); }
+.wall-void--west { --o-w: 0px; --bw-w: var(--ink-line); }
+
+.wall-round--ne { --r-ne: var(--corner-radius); }
+.wall-round--nw { --r-nw: var(--corner-radius); }
+.wall-round--se { --r-se: var(--corner-radius); }
+.wall-round--sw { --r-sw: var(--corner-radius); }
+
+/* Capstones mark wall nodes (ends, corners, junctions, free-standing pillars). */
+.wall-shape--pillar .maze-cell__environment::before,
+.wall-shape--end .maze-cell__environment::before,
+.wall-shape--corner .maze-cell__environment::before,
+.wall-shape--tee .maze-cell__environment::before,
+.wall-shape--cross .maze-cell__environment::before {
+  content: '';
+  position: absolute;
+  inset: 20%;
+  border-radius: 50%;
+  border: max(1.5px, calc(var(--maze-cell-size) * .04)) solid rgba(58, 38, 16, .6);
+  background: radial-gradient(circle at 38% 32%, #f9e7ae 0, #e8c57a 38%, #cf9f4e 100%);
+  box-shadow: 0 1px 2px rgba(58, 34, 10, .35), inset 0 -2px 3px rgba(120, 76, 22, .28);
+}
+
+/* ───────── Special cells: original emblems on the same paving ───────── */
 .terrain-detail {
   position: absolute;
+  inset: 5%;
   display: block;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
   pointer-events: none;
 }
-
-.terrain-detail--entrance {
-  inset: 13% 21% 11%;
-  border: 2px solid rgba(201, 158, 91, .9);
-  border-bottom: 0;
-  border-radius: 48% 48% 2px 2px;
-  background: linear-gradient(180deg, rgba(9, 24, 25, .06), rgba(6, 18, 20, .76));
-  box-shadow: 0 0 0 2px rgba(12, 25, 25, .34), inset 0 3px 5px rgba(4, 13, 14, .72), 0 0 8px rgba(216, 164, 91, .22);
-}
-
-.terrain-detail--entrance::before {
-  content: '';
-  position: absolute;
-  inset: 25% 21% 0;
-  border: 1px solid rgba(196, 155, 98, .44);
-  border-bottom: 0;
-  border-radius: 50% 50% 0 0;
-  background: linear-gradient(180deg, rgba(10, 23, 25, .5), rgba(4, 13, 15, .9));
-}
-
-.terrain-detail--exit {
-  inset: 17%;
-  border: 2px solid rgba(211, 179, 111, .88);
-  border-radius: 50%;
-  background: radial-gradient(circle, #102324 0 31%, rgba(195, 164, 98, .8) 33% 38%, #304a42 41% 54%, rgba(5, 20, 20, .86) 57% 63%, transparent 66%);
-  box-shadow: 0 0 0 2px rgba(12, 23, 21, .45), 0 0 8px rgba(216, 176, 102, .25), inset 0 0 6px rgba(5, 13, 14, .65);
-}
-
-.terrain-detail--well {
-  inset: 14%;
-  border: 2px solid rgba(134, 176, 163, .78);
-  border-radius: 50%;
-  background: radial-gradient(circle at 48% 43%, #102b31 0 33%, #5c8880 36% 41%, #253d3f 44% 57%, #9a8a66 60% 64%, #1b3032 67% 100%);
-  box-shadow: 0 0 0 2px rgba(5, 17, 19, .36), 0 0 9px rgba(91, 162, 153, .22), inset 0 2px 3px rgba(222, 208, 161, .25);
-}
-
-.terrain-detail--well::after {
-  content: '';
-  position: absolute;
-  top: 26%;
-  left: 30%;
-  width: 22%;
-  height: 9%;
-  border-radius: 50%;
-  background: rgba(170, 207, 190, .55);
-  filter: blur(1px);
-  transform: rotate(-28deg);
-}
-
-.terrain-detail--loophole {
-  inset: 18%;
-  border: 2px solid rgba(126, 181, 151, .88);
-  border-radius: 4px;
-  transform: rotate(45deg) scale(.86);
-  background: linear-gradient(135deg, rgba(138, 165, 124, .18), transparent 40%), radial-gradient(ellipse at 50% 48%, #07191d 0 31%, #315d54 34% 42%, #10272b 46% 64%, #758c72 67% 72%, #193231 75% 100%);
-  box-shadow: 0 0 0 2px rgba(5, 16, 18, .44), 0 0 9px rgba(84, 188, 163, .3), inset 0 0 6px rgba(3, 10, 12, .7);
-}
-
-.terrain-detail--loophole::before {
-  content: '';
-  position: absolute;
-  inset: 20% 35%;
-  border: 1px solid rgba(157, 196, 157, .64);
-  border-radius: 50%;
-  background: linear-gradient(90deg, rgba(5, 17, 20, .9), rgba(62, 121, 100, .2), rgba(5, 17, 20, .9));
-}
-
-.terrain-detail--loophole::after {
-  content: '';
-  position: absolute;
-  top: 48%;
-  left: 22%;
-  width: 56%;
-  height: 1px;
-  background: rgba(177, 209, 164, .72);
-  box-shadow: 0 0 4px rgba(103, 204, 163, .7);
-  transform: rotate(-45deg);
-}
+.terrain-detail--entrance { background-image: url('/assets/game/maze/cell-entrance.svg'); }
+.terrain-detail--exit { background-image: url('/assets/game/maze/cell-exit.svg'); }
+.terrain-detail--well { background-image: url('/assets/game/maze/cell-well.svg'); }
+.terrain-detail--loophole { background-image: url('/assets/game/maze/cell-loophole.svg'); }
 
 /* Existing entity placeholders remain owned by the following engineers. */
 .gem-marker, .enemy-marker, .hero-marker { position: absolute; display: grid; place-items: center; width: 74%; height: 74%; border-radius: 50%; font: 700 clamp(7px, 1vw, 12px) 'Space Grotesk', sans-serif; }
