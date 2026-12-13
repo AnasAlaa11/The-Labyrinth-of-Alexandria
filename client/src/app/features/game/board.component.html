@@ -23,7 +23,8 @@
           [class.cell--occupied]="isHero(x, y) || isEnemy(x, y) || isGem(x, y)"
           [attr.aria-label]="cellDescription(cell.tile, x, y)"
           [attr.title]="cellDescription(cell.tile, x, y)">
-          <div class="maze-cell__environment" aria-hidden="true" [ngClass]="cell.envClass" [style.--rot]="cell.rotation + 'deg'"></div>
+          <div class="maze-cell__environment" aria-hidden="true" [ngClass]="cell.envClass"
+            [style.--rot]="cell.rotation + 'deg'" [style.--lw]="cell.warm" [style.--lc]="cell.cool" [style.--dm]="cell.dim"></div>
           <div class="maze-cell__markers">
             <span class="gem-marker" *ngIf="isGem(x, y)" aria-hidden="true">◆</span>
             <span class="enemy-marker" *ngIf="isEnemy(x, y)" aria-hidden="true">E</span>

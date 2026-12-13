@@ -45,9 +45,9 @@ describe('buildMazeView', () => {
     expect(cls(v, 2, 0)).toContain('shade-s');
     // fully enclosed wall becomes solid mass, out of bounds counts as solid
     const solid = buildMazeView(parse(['###', '###', '###']));
-    expect(cls(solid, 1, 1)).toContain('wall-mass');
+    expect(cls(solid, 1, 1).some(c => c.startsWith('mass-v'))).toBe(true);
     const holed = buildMazeView(parse(['###', '#.#', '###']));
-    expect(cls(holed, 0, 0)).toContain('wall-mass');
+    expect(cls(holed, 0, 0).some(c => c.startsWith('mass-v'))).toBe(true);
   });
 
   it('is deterministic and varies with the layout', () => {
@@ -83,5 +83,42 @@ describe('buildMazeView', () => {
       expect(v.lights.length).toBeLessThanOrEqual(60 + 4);
       v.lights.forEach(l => { expect(l.left).toBeGreaterThan(0); expect(l.left).toBeLessThan(100); expect(l.top).toBeGreaterThan(0); expect(l.top).toBeLessThan(100); });
     }
+  });
+
+  it('autotiles convex and concave wall corners', () => {
+    const convex = buildMazeView(parse(['..', '.#']));
+    expect(cls(convex, 1, 1)).toEqual(expect.arrayContaining(['open-n', 'open-w', 'cor-nw']));
+    const concave = buildMazeView(parse(['##', '#.']));
+    expect(cls(concave, 0, 0)).toContain('post-se');
+    const floorCorner = buildMazeView(parse(['#.', '..']));
+    expect(cls(floorCorner, 1, 1)).toContain('dg-nw');
+  });
+
+  it('lights only what a light can see: walls occlude, lit wall cells have an exposed face', () => {
+    const t = generated(30);
+    // isolated floor pocket completely surrounded by wall
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) t[14 + dy][14 + dx] = W;
+    t[14][14] = F;
+    const v = buildMazeView(t);
+    expect(v.rows[14][14].warm).toBe(0);
+    expect(v.rows[14][14].cool).toBe(0);
+    let lit = 0;
+    v.rows.forEach(row => row.forEach(c => {
+      expect(c.warm).toBeGreaterThanOrEqual(0);
+      expect(c.warm).toBeLessThanOrEqual(1);
+      if (c.tile === 'WALL' && c.warm > 0) { lit++; expect(c.envClass).toMatch(/open-[nesw]/); }
+    }));
+    expect(lit).toBeGreaterThan(0);
+  });
+
+  it('keeps carved wall detail and flooding off walkability-critical cells', () => {
+    const v = buildMazeView(generated(40));
+    let details = 0, water = 0;
+    v.rows.forEach(row => row.forEach(c => {
+      if (c.envClass.includes('wd-')) { details++; expect(c.tile).toBe('WALL'); expect(c.envClass.match(/open-[nesw]/g)).toHaveLength(1); }
+      if (c.envClass.includes('water')) { water++; expect(c.tile).toBe('FLOOR'); }
+    }));
+    expect(details).toBeGreaterThan(0);
+    expect(water).toBeLessThan(40 * 40 * 0.4);
   });
 });

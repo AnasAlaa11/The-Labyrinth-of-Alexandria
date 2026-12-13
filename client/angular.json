@@ -23,7 +23,11 @@
               {
                 "glob": "**/*",
                 "input": "src/assets",
+<<<<<<< HEAD
                 "output": "assets"
+=======
+                "output": "/assets"
+>>>>>>> 9411dda815df1370a6962faa2a7f899b03003938
               }
             ],
             "styles": [
