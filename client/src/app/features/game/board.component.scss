@@ -229,8 +229,22 @@ h2 { margin: 7px 0 4px; color: #e9e9de; font: 600 19px 'Space Grotesk', sans-ser
 
 .board-legend { display: flex; flex-wrap: wrap; gap: 10px 15px; margin: 14px 0 17px; color: #8c9b94; font-size: 9px; }
 .board-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.legend-swatch, .legend-entity { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
-.swatch-wall { background: #394851; } .swatch-floor { background: #20343b; } .swatch-entrance { background: #6394a0; } .swatch-exit { background: #6c9e79; } .swatch-well { background: #8668a4; } .swatch-loop { background: #398e87; }
+/* Legend terrain icons are miniature crops of the real maze artwork (same SVG files as the board). */
+.legend-entity { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+.legend-swatch {
+  display: inline-block; flex: none; width: 16px; height: 16px; border-radius: 3px;
+  background-repeat: no-repeat; background-position: center;
+  box-shadow: 0 0 0 1px rgba(58, 38, 16, .85), inset 0 0 0 1px rgba(255, 241, 196, .22);
+}
+.swatch-wall { background-color: #d8ad5f; background-image: url('/assets/game/maze/wall-masonry.svg'); background-repeat: repeat; background-size: 96px 96px; }
+.swatch-floor { background-color: #cbb27a; background-image: url('/assets/game/maze/marble-paving.svg'); background-repeat: repeat; background-size: 64px 64px; }
+.swatch-entrance, .swatch-exit, .swatch-well, .swatch-loop {
+  background-color: #cbb27a; background-size: 100% 100%, 64px 64px; background-repeat: no-repeat, repeat;
+}
+.swatch-entrance { background-image: url('/assets/game/maze/cell-entrance.svg'), url('/assets/game/maze/marble-paving.svg'); }
+.swatch-exit { background-image: url('/assets/game/maze/cell-exit.svg'), url('/assets/game/maze/marble-paving.svg'); }
+.swatch-well { background-image: url('/assets/game/maze/cell-well.svg'), url('/assets/game/maze/marble-paving.svg'); }
+.swatch-loop { background-image: url('/assets/game/maze/cell-loophole.svg'), url('/assets/game/maze/marble-paving.svg'); }
 .entity-hero { border-radius: 50%; background: #dfb66e; } .entity-enemy { background: #a95d55; } .entity-gem { transform: rotate(45deg) scale(.75); background: #8bdbd0; }
 .board-controls { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 17px; border-top: 1px solid rgba(156,171,156,.13); }
 .controls-copy { display: grid; gap: 6px; }
