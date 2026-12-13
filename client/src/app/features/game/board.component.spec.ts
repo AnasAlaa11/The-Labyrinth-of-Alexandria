@@ -260,4 +260,36 @@ describe('BoardComponent maze rendering', () => {
     movingFixture.componentInstance.requestMove('RIGHT');
     expect(pendingMove).not.toHaveBeenCalled();
   });
+
+  it('exposes the environment and markers layers inside every cell and keeps accessible descriptions', async () => {
+    await TestBed.configureTestingModule({ imports: [BoardComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(BoardComponent);
+    fixture.componentRef.setInput('state', state);
+    fixture.detectChanges();
+    const cells = fixture.nativeElement.querySelectorAll('.maze-cell') as NodeListOf<HTMLElement>;
+    cells.forEach(cell => {
+      expect(cell.querySelector(':scope > .maze-cell__environment[aria-hidden="true"]')).not.toBeNull();
+      expect(cell.querySelector(':scope > .maze-cell__markers')).not.toBeNull();
+    });
+    expect(cells[1].getAttribute('aria-label')).toBe('entrance, column 1, row 0, hero');
+    expect(cells[1].textContent?.trim()).not.toContain('IN');
+    expect(fixture.nativeElement.querySelector('.terrain-mark')).toBeNull();
+  });
+
+  it('maps a 40x40 matrix to row-major cells and does not emit movement while rendering', async () => {
+    await TestBed.configureTestingModule({ imports: [BoardComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(BoardComponent);
+    const tiles = Array.from({ length: 40 }, (_, y) => Array.from({ length: 40 }, (_, x) => (x === 0 || y === 0 || x === 39 || y === 39 ? 'WALL' : 'FLOOR'))) as GameState['maze']['tiles'];
+    tiles[5][7] = 'WELL';
+    fixture.componentRef.setInput('state', { ...state, hero: { ...state.hero, x: 7, y: 5 }, enemies: [], gems: [], maze: { id: 'big', name: 'Big', width: 40, height: 40, tiles } });
+    const moveRequested = vi.fn();
+    fixture.componentInstance.moveRequested.subscribe(moveRequested);
+    fixture.detectChanges();
+    const cells = fixture.nativeElement.querySelectorAll('.maze-cell') as NodeListOf<HTMLElement>;
+    expect(cells).toHaveLength(1600);
+    expect(cells[5 * 40 + 7].classList.contains('cell--well')).toBe(true);
+    expect(cells[5 * 40 + 7].querySelector('.hero-marker')).not.toBeNull();
+    expect(cells[0].classList.contains('cell--wall')).toBe(true);
+    expect(moveRequested).not.toHaveBeenCalled();
+  });
 });

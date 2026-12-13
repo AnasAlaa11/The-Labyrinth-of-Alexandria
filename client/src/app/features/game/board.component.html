@@ -9,40 +9,31 @@
   </div>
 
   <div class="board-viewport">
-    <div class="maze-board"
-      [style.--maze-columns]="state.maze.width"
-      [attr.data-maze-width]="state.maze.width"
-      [attr.data-maze-height]="state.maze.height">
-      <div class="maze-row" *ngFor="let row of state.maze.tiles; let y = index">
-        <div *ngFor="let tile of row; let x = index"
+    <div class="maze-board" [style.--maze-columns]="state.maze.width">
+      <div class="maze-row" *ngFor="let row of mazeView.rows; let y = index"
+        [style.gridTemplateColumns]="'repeat(' + state.maze.width + ', minmax(0, 1fr))'">
+        <div *ngFor="let cell of row; let x = index"
           class="maze-cell"
-          [class.cell--wall]="tile === 'WALL'"
-          [class.cell--floor]="tile === 'FLOOR'"
-          [class.cell--entrance]="tile === 'ENTRANCE'"
-          [class.cell--exit]="tile === 'EXIT'"
-          [class.cell--well]="tile === 'WELL'"
-          [class.cell--loophole]="tile === 'LOOPHOLE'"
+          [class.cell--wall]="cell.tile === 'WALL'"
+          [class.cell--floor]="cell.tile === 'FLOOR'"
+          [class.cell--entrance]="cell.tile === 'ENTRANCE'"
+          [class.cell--exit]="cell.tile === 'EXIT'"
+          [class.cell--well]="cell.tile === 'WELL'"
+          [class.cell--loophole]="cell.tile === 'LOOPHOLE'"
           [class.cell--occupied]="isHero(x, y) || isEnemy(x, y) || isGem(x, y)"
-          [class]="terrain(x, y)?.className"
-          [style.--px]="terrain(x, y)?.phaseX"
-          [style.--py]="terrain(x, y)?.phaseY"
-          [attr.data-x]="x"
-          [attr.data-y]="y"
-          [attr.data-tile]="tile"
-          [attr.aria-label]="cellDescription(tile, x, y)"
-          [attr.title]="cellDescription(tile, x, y)">
-          <div class="maze-cell__environment" aria-hidden="true">
-            <span *ngIf="tile === 'ENTRANCE'" class="terrain-detail terrain-detail--entrance"></span>
-            <span *ngIf="tile === 'EXIT'" class="terrain-detail terrain-detail--exit"></span>
-            <span *ngIf="tile === 'WELL'" class="terrain-detail terrain-detail--well"></span>
-            <span *ngIf="tile === 'LOOPHOLE'" class="terrain-detail terrain-detail--loophole"></span>
-          </div>
+          [attr.aria-label]="cellDescription(cell.tile, x, y)"
+          [attr.title]="cellDescription(cell.tile, x, y)">
+          <div class="maze-cell__environment" aria-hidden="true" [ngClass]="cell.envClass" [style.--rot]="cell.rotation + 'deg'"></div>
           <div class="maze-cell__markers">
             <span class="gem-marker" *ngIf="isGem(x, y)" aria-hidden="true">◆</span>
             <span class="enemy-marker" *ngIf="isEnemy(x, y)" aria-hidden="true">E</span>
             <span class="hero-marker" *ngIf="isHero(x, y)" aria-hidden="true">✦</span>
           </div>
         </div>
+      </div>
+      <div class="maze-atmosphere" aria-hidden="true">
+        <i *ngFor="let l of mazeView.lights" class="maze-light" [ngClass]="'maze-light--' + l.kind"
+          [style.left.%]="l.left" [style.top.%]="l.top" [style.width.%]="l.size" [style.animationDelay.s]="l.delay"></i>
       </div>
     </div>
   </div>

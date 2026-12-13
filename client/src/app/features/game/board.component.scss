@@ -6,245 +6,69 @@ h2 { margin: 7px 0 4px; color: #e9e9de; font: 600 19px 'Space Grotesk', sans-ser
 .board-heading p { margin: 0; color: #82918b; font-size: 10px; }
 .board-heading p span { padding: 0 3px; color: #b9a074; }
 .map-stamp { margin-top: 7px; padding: 6px 8px; border: 1px solid rgba(146,163,149,.18); border-radius: 3px; color: #84968d; font: 8px 'DM Mono', monospace; letter-spacing: .09em; }
+/* ===== Drowned Alexandrian Archive: maze environment (board viewport only) ===== */
+$maze: '/assets/game/maze';
+.board-viewport { width: 100%; overflow: auto; padding: 11px; border: 1px solid rgba(150,170,153,.12); border-radius: 5px; background: radial-gradient(circle at 50% 48%, #0f1c22, #05090c 85%); }
+.maze-board { --cell-min: 22px; position: relative; isolation: isolate; display: flex; flex-direction: column; width: 100%; min-width: max(340px, calc(var(--maze-columns) * var(--cell-min))); max-width: max(760px, calc(var(--maze-columns) * var(--cell-min))); margin: 0 auto; gap: 0; background: #0b1419; box-shadow: 0 0 0 2px #0a1014, 0 8px 24px rgba(0,0,0,.55); }
+.maze-row { display: grid; gap: 0; }
+/* Integration contract: .maze-cell (z auto, isolated) > __environment (z 0) < __markers (z 2). Entities go ONLY in __markers. */
+.maze-cell { position: relative; isolation: isolate; display: block; min-width: 0; aspect-ratio: 1; overflow: hidden; background: #101a1f; }
+.maze-cell--occupied, .cell--occupied { z-index: 2; }
+.maze-cell__environment { position: absolute; inset: 0; z-index: 0; background-size: 100% 100%; --sh-n: 0 0 0 0 transparent; --sh-e: 0 0 0 0 transparent; --sh-s: 0 0 0 0 transparent; --sh-w: 0 0 0 0 transparent; box-shadow: var(--sh-n), var(--sh-e), var(--sh-s), var(--sh-w); }
+.maze-cell__markers { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; }
 
-/*
- * Maze world — "Warm Sandstone & Aged Marble".
- * Strict orthographic top-down. Every texture is anchored to the global cell
- * grid (via --px/--py, the cell's column/row modulo the 8-cell texture sheet),
- * so masonry courses and paving seams continue unbroken across cell borders.
- * The scene is intentionally self-contained inside the existing board viewport.
- */
-.board-viewport {
-  width: 100%;
-  max-height: min(78vh, 820px);
-  overflow: auto;
-  container-type: inline-size;
-  padding: 14px;
-  border: 1px solid rgba(133, 164, 151, .2);
-  border-radius: 6px;
-  background:
-    radial-gradient(ellipse at 48% 5%, rgba(56, 94, 88, .3), transparent 54%),
-    radial-gradient(ellipse at 88% 92%, rgba(16, 66, 67, .2), transparent 42%),
-    linear-gradient(145deg, #0c191d 0%, #101e22 48%, #091418 100%);
-  box-shadow: inset 0 1px 0 rgba(197, 197, 163, .06), inset 0 0 38px rgba(0, 0, 0, .48);
-  scrollbar-color: #536a63 #101b1e;
-  scrollbar-width: thin;
-  overscroll-behavior: contain;
-}
+/* floors */
+.cell--floor .maze-cell__environment, .cell--entrance .maze-cell__environment, .cell--exit .maze-cell__environment, .cell--well .maze-cell__environment, .cell--loophole .maze-cell__environment { background-color: #707070; background-blend-mode: soft-light; }
+.floor-v0 { background-image: url('#{$maze}/floor-a.svg'); } .floor-v1 { background-image: url('#{$maze}/floor-b.svg'); } .floor-v2 { background-image: url('#{$maze}/floor-c.svg'); }
+.tone-1 { background-color: #b99a70; } .tone-2 { background-color: #4fb0aa; }
+.shade-n { --sh-n: inset 0 9px 7px -5px rgba(2,8,10,.75); } .shade-e { --sh-e: inset -9px 0 7px -5px rgba(2,8,10,.75); }
+.shade-s { --sh-s: inset 0 -9px 7px -5px rgba(2,8,10,.75); } .shade-w { --sh-w: inset 9px 0 7px -5px rgba(2,8,10,.75); }
+.cell--floor .maze-cell__environment::after { content: ''; position: absolute; inset: 0; background-size: 100% 100%; background-image: var(--dg-nw, none), var(--dg-ne, none), var(--dg-se, none), var(--dg-sw, none); }
+.dg-nw { --dg-nw: radial-gradient(circle at 0 0, rgba(2,8,10,.6), transparent 55%); } .dg-ne { --dg-ne: radial-gradient(circle at 100% 0, rgba(2,8,10,.6), transparent 55%); }
+.dg-se { --dg-se: radial-gradient(circle at 100% 100%, rgba(2,8,10,.6), transparent 55%); } .dg-sw { --dg-sw: radial-gradient(circle at 0 100%, rgba(2,8,10,.6), transparent 55%); }
 
-.maze-board {
-  --maze-cell-raw: clamp(26px, calc(min(760px, 100vw - 112px) / var(--maze-columns)), 48px);
-  --maze-cell-size: var(--maze-cell-raw);
-  --wall-ink: #3a2610;
-  --shade: 58, 34, 10;
-  --ink-line: max(2px, calc(var(--maze-cell-size) * .06));
-  --bevel: max(1.5px, calc(var(--maze-cell-size) * .06));
-  --corner-radius: calc(var(--maze-cell-size) * .34);
-  display: flex;
-  flex-direction: column;
-  width: max-content;
-  min-width: max-content;
-  max-width: none;
-  margin: 0 auto;
-  border-radius: 3px;
-  /* Warm ambient field: edge vignette plus two staggered lattices of soft torch pools. */
-  background-color: #cbb27a;
-  background-image:
-    radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 54%, rgba(56, 32, 8, .36) 100%),
-    radial-gradient(circle at 50% 50%, rgba(255, 228, 150, .66), rgba(255, 228, 150, 0) 62%),
-    radial-gradient(circle at 50% 50%, rgba(255, 200, 110, .42), rgba(255, 200, 110, 0) 60%);
-  background-repeat: no-repeat, repeat, repeat;
-  background-size:
-    100% 100%,
-    calc(var(--maze-cell-size) * 7) calc(var(--maze-cell-size) * 7),
-    calc(var(--maze-cell-size) * 11) calc(var(--maze-cell-size) * 11);
-  background-position:
-    0 0,
-    calc(var(--maze-cell-size) * 1.5) calc(var(--maze-cell-size) * 2),
-    calc(var(--maze-cell-size) * -3) calc(var(--maze-cell-size) * 4);
-  box-shadow: 0 0 0 3px #2a1b0b, 0 0 0 4px rgba(214, 178, 100, .28), 0 16px 30px rgba(0, 0, 0, .5);
-}
+/* decoration (floor only, deterministic, small) */
+.cell--floor .maze-cell__environment[class*='deco-']::before { content: ''; position: absolute; inset: 14%; background: center / contain no-repeat; transform: rotate(var(--rot, 0deg)); opacity: .82; }
+.deco-parchment::before { background-image: url('#{$maze}/deco-parchment.svg'); } .deco-rubble::before { background-image: url('#{$maze}/deco-rubble.svg'); }
+.deco-puddle::before { background-image: url('#{$maze}/deco-puddle.svg'); inset: 4% !important; } .deco-glyph::before { background-image: url('#{$maze}/deco-glyph.svg'); opacity: .6 !important; }
+.deco-column::before { background-image: url('#{$maze}/deco-column.svg'); opacity: .9 !important; }
 
-/* Whole-pixel cells keep adjacent wall faces flush; fractional sizes would show hairline seams. */
-@supports (width: round(down, 10.5px, 1px)) {
-  .maze-board {
-    --maze-cell-size: round(down, var(--maze-cell-raw), 1px);
-  }
-}
+/* special tiles: distinct art, semantic classes unchanged */
+.tile-entrance { background-image: url('#{$maze}/entrance.svg'); background-blend-mode: normal !important; }
+.tile-exit { background-image: url('#{$maze}/exit.svg'); background-blend-mode: normal !important; }
+.tile-well { background-image: url('#{$maze}/well.svg'); background-blend-mode: normal !important; }
+.tile-loophole { background-image: url('#{$maze}/loophole.svg'); background-blend-mode: normal !important; }
 
-@supports (width: 1cqi) {
-  .maze-board {
-    --maze-cell-raw: clamp(26px, calc(min(760px, 100cqi - 8px) / var(--maze-columns)), 48px);
-  }
-}
+/* walls: continuous masonry, exposed edges get a chiselled cap */
+.cell--wall .maze-cell__environment { --rm-n: 0 0 0 0 transparent; --rm-e: 0 0 0 0 transparent; --rm-s: 0 0 0 0 transparent; --rm-w: 0 0 0 0 transparent; box-shadow: var(--rm-n), var(--rm-e), var(--rm-s), var(--rm-w); background-color: #38444a; }
+.wall-v0 { background-image: url('#{$maze}/wall-a.svg'); } .wall-v1 { background-image: url('#{$maze}/wall-b.svg'); } .wall-mass { background-image: url('#{$maze}/wall-a.svg'); box-shadow: inset 0 0 0 40px rgba(4,10,14,.5) !important; }
+.open-n { --rm-n: inset 0 3px 0 0 #9aa79b, inset 0 5px 0 0 rgba(10,18,22,.55); border-top-left-radius: 2px; border-top-right-radius: 2px; }
+.open-e { --rm-e: inset -3px 0 0 0 #9aa79b, inset -5px 0 0 0 rgba(10,18,22,.55); }
+.open-s { --rm-s: inset 0 -3px 0 0 #9aa79b, inset 0 -5px 0 0 rgba(10,18,22,.55); border-bottom-left-radius: 2px; border-bottom-right-radius: 2px; }
+.open-w { --rm-w: inset 3px 0 0 0 #9aa79b, inset 5px 0 0 0 rgba(10,18,22,.55); }
+.cell--wall .maze-cell__environment[class*='post-']::after { content: ''; position: absolute; inset: 0; background-repeat: no-repeat; background-size: 34% 34%, 34% 34%, 34% 34%, 34% 34%; background-position: 0 0, 100% 0, 100% 100%, 0 100%; background-image: var(--po-nw, none), var(--po-ne, none), var(--po-se, none), var(--po-sw, none); }
+.post-nw { --po-nw: linear-gradient(135deg, #6f7c72, #3f4b48); } .post-ne { --po-ne: linear-gradient(225deg, #6f7c72, #3f4b48); }
+.post-se { --po-se: linear-gradient(315deg, #6f7c72, #3f4b48); } .post-sw { --po-sw: linear-gradient(45deg, #6f7c72, #3f4b48); }
+.cell--wall .maze-cell__environment.torch::after { content: ''; position: absolute; inset: 0; background: url('#{$maze}/torch.svg') center / 88% no-repeat; }
+.torch-s::after { transform: rotate(0deg); } .torch-w::after { transform: rotate(90deg); } .torch-n::after { transform: rotate(180deg); } .torch-e::after { transform: rotate(270deg); }
 
-.maze-row {
-  display: grid;
-  flex: none;
-  grid-template-columns: repeat(var(--maze-columns), var(--maze-cell-size));
-  gap: 0;
-}
-
-.maze-cell {
-  position: relative;
-  display: block;
-  width: var(--maze-cell-size);
-  height: var(--maze-cell-size);
-  min-width: var(--maze-cell-size);
-  aspect-ratio: 1;
-  isolation: isolate;
-  contain: layout style;
-}
-
-/* Terrain layer: owns every pixel of environment art. Stacking: markers (z-index 3) sit above it. */
-.maze-cell__environment {
-  --sheet: calc(var(--maze-cell-size) * 8);
-  --sheet-x: calc(var(--px, 0) * var(--maze-cell-size) * -1);
-  --sheet-y: calc(var(--py, 0) * var(--maze-cell-size) * -1);
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  pointer-events: none;
-}
-
-.maze-cell__markers {
-  position: absolute;
-  z-index: 3;
-  inset: 0;
-  pointer-events: none;
-}
-
-/* ───────── Walkable terrain: continuous paving with contact shadows from touching walls ───────── */
-.cell--floor .maze-cell__environment,
-.cell--entrance .maze-cell__environment,
-.cell--exit .maze-cell__environment,
-.cell--well .maze-cell__environment,
-.cell--loophole .maze-cell__environment {
-  background-image:
-    var(--g-ne, none), var(--g-nw, none), var(--g-se, none), var(--g-sw, none),
-    var(--g-n, none), var(--g-w, none), var(--g-e, none), var(--g-s, none),
-    var(--g-detail, none),
-    url('/assets/game/maze/marble-paving.svg');
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat;
-  background-size:
-    100% 100%, 100% 100%, 100% 100%, 100% 100%,
-    100% 100%, 100% 100%, 100% 100%, 100% 100%,
-    200% 200%,
-    var(--sheet) var(--sheet);
-  background-position:
-    0 0, 0 0, 0 0, 0 0,
-    0 0, 0 0, 0 0, 0 0,
-    var(--detail-pos, 0 0),
-    var(--sheet-x) var(--sheet-y);
-}
-
-.floor-shade--north { --g-n: linear-gradient(to bottom, rgba(var(--shade), .5) 0, rgba(var(--shade), .22) 15%, rgba(var(--shade), 0) 50%); }
-.floor-shade--west { --g-w: linear-gradient(to right, rgba(var(--shade), .38) 0, rgba(var(--shade), .14) 16%, rgba(var(--shade), 0) 42%); }
-.floor-shade--east { --g-e: linear-gradient(to left, rgba(var(--shade), .24) 0, rgba(var(--shade), 0) 30%); }
-.floor-shade--south { --g-s: linear-gradient(to top, rgba(var(--shade), .2) 0, rgba(var(--shade), 0) 26%); }
-.floor-corner--ne { --g-ne: radial-gradient(circle at 100% 0, rgba(var(--shade), .36), rgba(var(--shade), 0) 54%); }
-.floor-corner--nw { --g-nw: radial-gradient(circle at 0 0, rgba(var(--shade), .4), rgba(var(--shade), 0) 54%); }
-.floor-corner--se { --g-se: radial-gradient(circle at 100% 100%, rgba(var(--shade), .2), rgba(var(--shade), 0) 50%); }
-.floor-corner--sw { --g-sw: radial-gradient(circle at 0 100%, rgba(var(--shade), .26), rgba(var(--shade), 0) 50%); }
-
-.floor-detail--1 { --g-detail: url('/assets/game/maze/floor-details.svg'); --detail-pos: 0 0; }
-.floor-detail--2 { --g-detail: url('/assets/game/maze/floor-details.svg'); --detail-pos: 100% 0; }
-.floor-detail--3 { --g-detail: url('/assets/game/maze/floor-details.svg'); --detail-pos: 0 100%; }
-.floor-detail--4 { --g-detail: url('/assets/game/maze/floor-details.svg'); --detail-pos: 100% 100%; }
-
-/* ───────── Walls: one connected masonry structure ─────────
- * A wall face fills its whole cell, so neighbouring walls merge without gaps.
- * Only sides that face walkable terrain (wall-edge--*) or the outside of the map
- * (wall-void--*) get an outline and bevel, so joined sides never double up.
- * Convex corners round off (wall-round--*); junction nodes get a capstone. */
-.cell--wall .maze-cell__environment {
-  inset: var(--o-n, -.5px) var(--o-e, -.5px) var(--o-s, -.5px) var(--o-w, -.5px);
-  border-style: solid;
-  border-color: var(--wall-ink);
-  border-width: var(--bw-n, 0px) var(--bw-e, 0px) var(--bw-s, 0px) var(--bw-w, 0px);
-  border-radius: var(--r-nw, 0) var(--r-ne, 0) var(--r-se, 0) var(--r-sw, 0);
-  background-color: #d8ad5f;
-  /* Only grid-anchored texture here: any per-cell gradient would restart at every joint and show seams. */
-  background-image: url('/assets/game/maze/wall-masonry.svg');
-  background-repeat: repeat;
-  background-origin: border-box;
-  background-size: var(--sheet) var(--sheet);
-  background-position: var(--sheet-x) var(--sheet-y);
-  box-shadow:
-    inset 0 var(--bv-n, 0px) 0 0 rgba(255, 244, 206, .8),
-    inset var(--bv-w, 0px) 0 0 0 rgba(255, 244, 206, .55),
-    inset 0 calc(var(--bv-s, 0px) * -1) 0 0 rgba(122, 76, 20, .5),
-    inset calc(var(--bv-e, 0px) * -1) 0 0 0 rgba(122, 76, 20, .5);
-}
-
-.wall-edge--north { --o-n: 0px; --bw-n: var(--ink-line); --bv-n: var(--bevel); }
-.wall-edge--east { --o-e: 0px; --bw-e: var(--ink-line); --bv-e: var(--bevel); }
-.wall-edge--south { --o-s: 0px; --bw-s: var(--ink-line); --bv-s: var(--bevel); }
-.wall-edge--west { --o-w: 0px; --bw-w: var(--ink-line); --bv-w: var(--bevel); }
-.wall-void--north { --o-n: 0px; --bw-n: var(--ink-line); }
-.wall-void--east { --o-e: 0px; --bw-e: var(--ink-line); }
-.wall-void--south { --o-s: 0px; --bw-s: var(--ink-line); }
-.wall-void--west { --o-w: 0px; --bw-w: var(--ink-line); }
-
-.wall-round--ne { --r-ne: var(--corner-radius); }
-.wall-round--nw { --r-nw: var(--corner-radius); }
-.wall-round--se { --r-se: var(--corner-radius); }
-.wall-round--sw { --r-sw: var(--corner-radius); }
-
-/* Capstones mark wall nodes (ends, corners, junctions, free-standing pillars). */
-.wall-shape--pillar .maze-cell__environment::before,
-.wall-shape--end .maze-cell__environment::before,
-.wall-shape--corner .maze-cell__environment::before,
-.wall-shape--tee .maze-cell__environment::before,
-.wall-shape--cross .maze-cell__environment::before {
-  content: '';
-  position: absolute;
-  inset: 20%;
-  border-radius: 50%;
-  border: max(1.5px, calc(var(--maze-cell-size) * .04)) solid rgba(58, 38, 16, .6);
-  background: radial-gradient(circle at 38% 32%, #f9e7ae 0, #e8c57a 38%, #cf9f4e 100%);
-  box-shadow: 0 1px 2px rgba(58, 34, 10, .35), inset 0 -2px 3px rgba(120, 76, 22, .28);
-}
-
-/* ───────── Special cells: original emblems on the same paving ───────── */
-.terrain-detail {
-  position: absolute;
-  inset: 5%;
-  display: block;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: contain;
-  pointer-events: none;
-}
-.terrain-detail--entrance { background-image: url('/assets/game/maze/cell-entrance.svg'); }
-.terrain-detail--exit { background-image: url('/assets/game/maze/cell-exit.svg'); }
-.terrain-detail--well { background-image: url('/assets/game/maze/cell-well.svg'); }
-.terrain-detail--loophole { background-image: url('/assets/game/maze/cell-loophole.svg'); }
-
-/* Existing entity placeholders remain owned by the following engineers. */
+/* scene lighting: one overlay, few elements, no per-cell filters */
+.maze-atmosphere { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(2,8,12,.55) 100%), linear-gradient(180deg, rgba(20,70,75,.04), rgba(5,12,18,.12)); }
+.maze-light { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; mix-blend-mode: screen; }
+.maze-light--torch { background: radial-gradient(circle, rgba(255,170,70,.38), rgba(200,100,30,.12) 45%, transparent 70%); animation: torch-flicker 3.4s ease-in-out infinite; }
+.maze-light--entrance { background: radial-gradient(circle, rgba(255,190,100,.28), transparent 68%); }
+.maze-light--exit, .maze-light--loophole { background: radial-gradient(circle, rgba(80,230,210,.3), transparent 68%); }
+.maze-light--well { background: radial-gradient(circle, rgba(60,170,180,.28), transparent 68%); }
+@keyframes torch-flicker { 0%, 100% { opacity: .85; } 40% { opacity: 1; } 70% { opacity: .72; } }
+@media (prefers-reduced-motion: reduce) { .maze-light--torch { animation: none; } }
 .gem-marker, .enemy-marker, .hero-marker { position: absolute; display: grid; place-items: center; width: 74%; height: 74%; border-radius: 50%; font: 700 clamp(7px, 1vw, 12px) 'Space Grotesk', sans-serif; }
-.gem-marker { z-index: 1; color: #8bdbd0; font-size: clamp(8px, 1.3vw, 15px); filter: drop-shadow(0 0 5px rgba(139,219,208,.8)); }
-.enemy-marker { z-index: 2; border: 1px solid rgba(242,138,119,.68); background: #8a4d49; color: #ffe5d9; box-shadow: 0 0 12px rgba(223,117,98,.28); }
-.hero-marker { z-index: 3; border: 1px solid #f6df9d; background: radial-gradient(circle at 35% 30%, #f4d99a, #ba8849); color: #18242a; box-shadow: 0 0 0 3px rgba(213,174,104,.19), 0 0 15px rgba(224,188,120,.7); font-size: clamp(10px, 1.5vw, 17px); }
-
+.gem-marker { color: #8bdbd0; font-size: clamp(8px, 1.3vw, 15px); filter: drop-shadow(0 0 5px rgba(139,219,208,.8)); }
+.enemy-marker { border: 1px solid rgba(242,138,119,.68); background: #8a4d49; color: #ffe5d9; box-shadow: 0 0 12px rgba(223,117,98,.28); }
+.hero-marker { z-index: 2; border: 1px solid #f6df9d; background: radial-gradient(circle at 35% 30%, #f4d99a, #ba8849); color: #18242a; box-shadow: 0 0 0 3px rgba(213,174,104,.19), 0 0 15px rgba(224,188,120,.7); font-size: clamp(10px, 1.5vw, 17px); }
 .board-legend { display: flex; flex-wrap: wrap; gap: 10px 15px; margin: 14px 0 17px; color: #8c9b94; font-size: 9px; }
 .board-legend span { display: inline-flex; align-items: center; gap: 6px; }
-/* Legend terrain icons are miniature crops of the real maze artwork (same SVG files as the board). */
-.legend-entity { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
-.legend-swatch {
-  display: inline-block; flex: none; width: 16px; height: 16px; border-radius: 3px;
-  background-repeat: no-repeat; background-position: center;
-  box-shadow: 0 0 0 1px rgba(58, 38, 16, .85), inset 0 0 0 1px rgba(255, 241, 196, .22);
-}
-.swatch-wall { background-color: #d8ad5f; background-image: url('/assets/game/maze/wall-masonry.svg'); background-repeat: repeat; background-size: 96px 96px; }
-.swatch-floor { background-color: #cbb27a; background-image: url('/assets/game/maze/marble-paving.svg'); background-repeat: repeat; background-size: 64px 64px; }
-.swatch-entrance, .swatch-exit, .swatch-well, .swatch-loop {
-  background-color: #cbb27a; background-size: 100% 100%, 64px 64px; background-repeat: no-repeat, repeat;
-}
-.swatch-entrance { background-image: url('/assets/game/maze/cell-entrance.svg'), url('/assets/game/maze/marble-paving.svg'); }
-.swatch-exit { background-image: url('/assets/game/maze/cell-exit.svg'), url('/assets/game/maze/marble-paving.svg'); }
-.swatch-well { background-image: url('/assets/game/maze/cell-well.svg'), url('/assets/game/maze/marble-paving.svg'); }
-.swatch-loop { background-image: url('/assets/game/maze/cell-loophole.svg'), url('/assets/game/maze/marble-paving.svg'); }
+.legend-swatch, .legend-entity { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+.swatch-wall { background: #394851; } .swatch-floor { background: #20343b; } .swatch-entrance { background: #6394a0; } .swatch-exit { background: #6c9e79; } .swatch-well { background: #8668a4; } .swatch-loop { background: #398e87; }
 .entity-hero { border-radius: 50%; background: #dfb66e; } .entity-enemy { background: #a95d55; } .entity-gem { transform: rotate(45deg) scale(.75); background: #8bdbd0; }
 .board-controls { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 17px; border-top: 1px solid rgba(156,171,156,.13); }
 .controls-copy { display: grid; gap: 6px; }
@@ -254,5 +78,5 @@ h2 { margin: 7px 0 4px; color: #e9e9de; font: 600 19px 'Space Grotesk', sans-ser
 .direction-pad button { border: 1px solid rgba(178,168,137,.25); border-radius: 4px; background: #273940; color: #e0d4b6; cursor: pointer; font-size: 16px; }
 .direction-pad button:hover:not(:disabled) { background: #3a5555; border-color: #93b4a2; }
 .direction-pad button:disabled { opacity: .35; cursor: not-allowed; }
-@media (max-width: 520px) { .board-panel { padding: 15px; } .board-controls { align-items: flex-start; } .board-legend { gap: 8px 11px; } }
+@media (max-width: 520px) { .board-panel { padding: 15px; } .board-controls { align-items: flex-start; } .board-legend { gap: 8px 11px; } .maze-board { min-width: max(290px, calc(var(--maze-columns) * var(--cell-min))); } }
 @media (max-width: 370px) { .board-controls { flex-direction: column; } .direction-pad { align-self: flex-end; } }

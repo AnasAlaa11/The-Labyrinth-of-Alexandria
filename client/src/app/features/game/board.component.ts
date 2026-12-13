@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { Direction } from '../../core/models/direction.model';
 import { GameState, MazeCellType } from '../../core/models/game-state.model';
-import { TerrainCell, buildTerrainGrid } from './maze-rendering/maze-terrain';
+import { buildMazeView, MazeView } from './maze-rendering/maze-view';
 
 @Component({
   selector: 'app-board',
@@ -11,11 +11,25 @@ import { TerrainCell, buildTerrainGrid } from './maze-rendering/maze-terrain';
   templateUrl: './board.component.html',
   styleUrl: './board.component.scss'
 })
-export class BoardComponent {
+export class BoardComponent implements OnChanges {
   @Input({ required: true }) state!: GameState;
   @Input() disabled = false;
   @Input() moving = false;
   @Output() readonly moveRequested = new EventEmitter<Direction>();
+
+  /** Presentation-only terrain model derived from state.maze.tiles; rebuilt only when the tile matrix changes. */
+  mazeView: MazeView = { rows: [], lights: [] };
+  private builtKey = '';
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes['state'] || !this.state?.maze) return;
+    // A new GameState object arrives after every move; only rebuild terrain when the tiles really differ.
+    const key = this.state.maze.tiles.map(row => row.join(',')).join('|');
+    if (key !== this.builtKey) {
+      this.builtKey = key;
+      this.mazeView = buildMazeView(this.state.maze.tiles);
+    }
+  }
 
   isHero(x: number, y: number): boolean {
     return this.state.hero.x === x && this.state.hero.y === y;
@@ -27,22 +41,6 @@ export class BoardComponent {
 
   isGem(x: number, y: number): boolean {
     return this.state.gems.some(gem => gem.x === x && gem.y === y);
-  }
-
-  private terrainSource?: readonly (readonly MazeCellType[])[];
-  private terrainGrid: TerrainCell[][] = [];
-
-  /**
-   * Presentation-only neighbor analysis (edges, rounded corners, junction caps,
-   * contact shadows). Rebuilt only when the server supplies a new tile matrix.
-   */
-  terrain(x: number, y: number): TerrainCell | undefined {
-    const tiles = this.state.maze.tiles;
-    if (this.terrainSource !== tiles) {
-      this.terrainSource = tiles;
-      this.terrainGrid = buildTerrainGrid(tiles);
-    }
-    return this.terrainGrid[y]?.[x];
   }
 
   cellDescription(tile: MazeCellType, x: number, y: number): string {
