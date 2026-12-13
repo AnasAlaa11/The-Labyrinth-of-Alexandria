@@ -325,3 +325,95 @@ describe('BoardComponent maze rendering', () => {
     expect(moveRequested).not.toHaveBeenCalled();
   });
 });
+
+describe('BoardComponent archive gems', () => {
+  const room = (width: number, height: number): MazeCellType[][] =>
+    Array.from({ length: height }, () => Array<MazeCellType>(width).fill('FLOOR'));
+
+  function game(turn: number, gems: Array<[number, number]>, extra: Partial<GameState> = {}): GameState {
+    return {
+      ...stateForTiles(room(12, 9)),
+      turn,
+      gems: gems.map(([x, y]) => ({ x, y })),
+      ...extra
+    };
+  }
+
+  async function board(initial: GameState) {
+    const fixture = await createBoard(initial);
+    const root = fixture.nativeElement as HTMLElement;
+    const show = (next: GameState) => { fixture.componentRef.setInput('state', next); fixture.detectChanges(); };
+    const where = (selector: string) => Array.from(root.querySelectorAll(selector))
+      .map(el => el.closest('.maze-cell') as HTMLElement)
+      .map(cell => {
+        const row = cell.parentElement!;
+        return `${Array.from(row.children).indexOf(cell)},${Array.from(root.querySelectorAll('.maze-row')).indexOf(row)}`;
+      });
+    return { root, show, where };
+  }
+
+  it('renders one hidden-from-AT gem at each confirmed coordinate and none for an empty list', async () => {
+    const view = await board(game(0, [[11, 0], [3, 8], [5, 2]]));
+    expect(view.where('.gem-marker')).toEqual(['11,0', '5,2', '3,8']);
+    expect(view.root.querySelectorAll('.gem-marker[aria-hidden="true"] img')).toHaveLength(3);
+    view.show(game(1, []));
+    expect(view.where('.gem-marker')).toEqual([]);
+  });
+
+  it('does not fire any effect on initial load', async () => {
+    const view = await board(game(7, [[2, 2]]));
+    expect(view.where('.gem-burst, .gem-marker.is-spawned')).toEqual([]);
+  });
+
+  it('starts the collection effect only after a later confirmed state drops the gem, then clears it', async () => {
+    const view = await board(game(1, [[2, 2], [4, 4]]));
+    view.show(game(1, [[2, 2], [4, 4]]));
+    expect(view.where('.gem-burst')).toEqual([]);
+    view.show(game(2, [[4, 4]]));
+    expect(view.where('.gem-burst')).toEqual(['2,2']);
+    expect(view.where('.gem-marker')).toEqual(['4,4']);
+    view.show(game(3, [[4, 4]]));
+    expect(view.where('.gem-burst')).toEqual([]);
+  });
+
+  it('marks only a newly spawned gem, at the server position', async () => {
+    const view = await board(game(1, [[2, 2]]));
+    view.show(game(2, [[2, 2], [9, 7]]));
+    expect(view.where('.gem-marker.is-spawned')).toEqual(['9,7']);
+  });
+
+  it.each([
+    ['restart', { turn: 0 }],
+    ['different game', { gameId: 'other' }]
+  ])('stays quiet after a %s', async (_name, change) => {
+    const view = await board(game(5, [[2, 2]]));
+    view.show(game(6, [[6, 6]], change as Partial<GameState>));
+    expect(view.where('.gem-burst, .gem-marker.is-spawned')).toEqual([]);
+    expect(view.where('.gem-marker')).toEqual(['6,6']);
+  });
+
+  it('keeps gem, enemy and hero together in one cell without changing its semantics or the state', async () => {
+    const shared = game(0, [[0, 0]], { enemies: [{ id: 1, position: { x: 0, y: 0 } }] });
+    const snapshot = JSON.stringify(shared);
+    const view = await board(shared);
+    const cell = view.root.querySelector('.maze-cell') as HTMLElement;
+    const order = Array.from(cell.querySelector('.maze-cell__markers')!.children).map(el => el.tagName.toLowerCase());
+    expect(order).toEqual(['app-gem-sprite', 'app-enemy-sprite', 'app-hero-sprite']);
+    expect(cell.getAttribute('aria-label')).toBe('floor, column 0, row 0, hero, enemy, gem');
+    expect(JSON.stringify(shared)).toBe(snapshot);
+  });
+
+  it('ships a reduced-motion rule that stops gem animation without hiding the gem', async () => {
+    await board(game(0, [[1, 1]]));
+    const css = Array.from(document.querySelectorAll('style')).map(el => el.textContent ?? '')
+      .find(text => text.includes('breathe'))!;
+    const reduced = css.slice(css.indexOf('prefers-reduced-motion'));
+    expect(reduced).toMatch(/img[^{]*\{\s*animation: none/);
+    expect(reduced).not.toMatch(/display: none|opacity: 0|visibility: hidden/);
+  });
+
+  it('places gems correctly on a tall non-square maze', async () => {
+    const view = await board({ ...stateForTiles(room(8, 40)), gems: [{ x: 7, y: 39 }] });
+    expect(view.where('.gem-marker')).toEqual(['7,39']);
+  });
+});

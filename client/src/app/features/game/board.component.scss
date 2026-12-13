@@ -81,8 +81,9 @@ $maze: '/assets/game/maze';
 .maze-light--well { background: radial-gradient(circle, rgba(60,170,180,.18), transparent 66%); }
 @keyframes torch-flicker { 0%, 100% { opacity: .85; } 40% { opacity: 1; } 70% { opacity: .72; } }
 @media (prefers-reduced-motion: reduce) { .maze-light--torch { animation: none; } }
-.gem-marker { position: absolute; display: grid; place-items: center; width: 74%; height: 74%; border-radius: 50%; font: 700 clamp(7px, 1vw, 12px) 'Space Grotesk', sans-serif; }
-.gem-marker { color: #8bdbd0; font-size: clamp(8px, 1.3vw, 15px); filter: drop-shadow(0 0 5px rgba(139,219,208,.8)); }
+/* Gem sharing a cell: tuck it into a corner the other occupants leave free (enemy still paints above it). */
+.maze-cell__markers:has(.enemy-marker) .gem-marker, .maze-cell__markers:has(.hero-marker) .gem-marker { width: 40%; height: 40%; right: 0; top: 0; }
+.maze-cell__markers:has(.gem-marker):not(:has(.hero-marker)) .enemy-marker { width: 76%; height: 76%; left: 0; bottom: 0; }
 .board-legend { display: flex; flex-wrap: wrap; gap: 10px 15px; margin: 14px 0 17px; color: #8c9b94; font-size: 9px; }
 .board-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend-swatch, .legend-entity { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }

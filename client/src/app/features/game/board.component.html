@@ -26,9 +26,10 @@
           <div class="maze-cell__environment" aria-hidden="true" [ngClass]="cell.envClass"
             [style.--rot]="cell.rotation + 'deg'" [style.--lw]="cell.warm" [style.--lc]="cell.cool" [style.--dm]="cell.dim"></div>
           <div class="maze-cell__markers">
-            <span class="gem-marker" *ngIf="isGem(x, y)" aria-hidden="true">◆</span>
+            <app-gem-sprite *ngIf="isGem(x, y)" [spawned]="isGemSpawned(x, y)" />
             <app-enemy-sprite *ngFor="let enemy of enemiesAt(x, y)" [enemyId]="enemy.id" [alert]="isHunting(enemy)" />
             <app-hero-sprite *ngIf="isHero(x, y)" />
+            <app-gem-burst *ngIf="isGemCollected(x, y)" />
           </div>
         </div>
       </div>

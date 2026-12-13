@@ -5,6 +5,9 @@ import { GameState, MazeCellType } from '../../core/models/game-state.model';
 import { buildMazeView, MazeView } from './maze-rendering/maze-view';
 import { EnemySpriteComponent } from './character-visuals/enemy-sprite.component';
 import { HeroSpriteComponent } from './character-visuals/hero-sprite.component';
+import { GemBurstComponent } from './gem-visuals/gem-burst.component';
+import { GemSpriteComponent } from './gem-visuals/gem-sprite.component';
+import { gemKey, gemTransitions, GemTransitions } from './gem-visuals/gem-transitions';
 
 /**
  * Visual mirror of the server default labyrinth.strategy.medium.sensing-radius.
@@ -15,7 +18,7 @@ const MEDIUM_SENSING_RADIUS = 5;
 @Component({
   selector: 'app-board',
   standalone: true,
-  imports: [CommonModule, EnemySpriteComponent, HeroSpriteComponent],
+  imports: [CommonModule, EnemySpriteComponent, HeroSpriteComponent, GemSpriteComponent, GemBurstComponent],
   templateUrl: './board.component.html',
   styleUrl: './board.component.scss'
 })
@@ -28,9 +31,11 @@ export class BoardComponent implements OnChanges {
   /** Presentation-only terrain model derived from state.maze.tiles; rebuilt only when the tile matrix changes. */
   mazeView: MazeView = { rows: [], lights: [] };
   private builtKey = '';
+  private gemChanges: GemTransitions = { spawned: new Set(), collected: new Set() };
 
   ngOnChanges(changes: SimpleChanges): void {
     if (!changes['state'] || !this.state?.maze) return;
+    this.gemChanges = gemTransitions(changes['state'].previousValue, this.state);
     // A new GameState object arrives after every move; only rebuild terrain when the tiles really differ.
     const key = this.state.maze.tiles.map(row => row.join(',')).join('|');
     if (key !== this.builtKey) {
@@ -61,6 +66,14 @@ export class BoardComponent implements OnChanges {
 
   isGem(x: number, y: number): boolean {
     return this.state.gems.some(gem => gem.x === x && gem.y === y);
+  }
+
+  isGemSpawned(x: number, y: number): boolean {
+    return this.gemChanges.spawned.has(gemKey({ x, y }));
+  }
+
+  isGemCollected(x: number, y: number): boolean {
+    return this.gemChanges.collected.has(gemKey({ x, y }));
   }
 
   cellDescription(tile: MazeCellType, x: number, y: number): string {
