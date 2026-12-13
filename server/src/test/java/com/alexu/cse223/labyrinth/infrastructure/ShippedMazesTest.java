@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** The two mazes we ship must load through the real adapters, pass the real validator and be findable by id. */
+/** The two file-backed mazes must load through their real adapters and pass the real validator. */
 class ShippedMazesTest {
 
     private final MazeCatalogue catalogue = new MazeCatalogue(

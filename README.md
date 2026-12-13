@@ -157,3 +157,27 @@ The official course team contains exactly four registered students. The five eng
 | 4 | Amr ahmed mahmoud | 24010479 |
 
 **Presentation video:** not included in this technical completion package; the official course submission asks the team to provide a video of no more than 10 minutes with each member presenting.
+
+
+## Procedural maze patterns
+
+The maze catalogue now includes three deterministic generated layouts in addition to the two
+file-backed mazes:
+
+- **The Forgotten Passage** — randomized depth-first backtracking.
+- **The Shifting Galleries** — randomized Prim's algorithm.
+- **The Chamber Complex** — connected rooms separated by walls and doorways.
+
+Each generated source uses a fixed seed, so the same layout is reproduced on every application
+start. Generated mazes pass through the same `MazeValidator` as JSON and legacy-text mazes;
+they do not bypass the required dimensions, entrance/exit, or reachability checks. The game
+still uses the existing turn-based engine and server-authoritative movement rules.
+
+### Enemy movement edge case
+
+For Medium difficulty, when the hero is inside the sensing radius, the guardian chooses the
+legal neighbouring cell with the smallest Manhattan distance to the hero. If every legal
+neighbour is farther away (for example, the direct approach is blocked), it still chooses
+the least-distant legal neighbour rather than remaining stationary. Equal-distance choices
+use the maze's stable neighbour order. If there are no legal neighbouring cells, it stays put.
+This edge-case policy is deterministic and does not introduce any new random draws.

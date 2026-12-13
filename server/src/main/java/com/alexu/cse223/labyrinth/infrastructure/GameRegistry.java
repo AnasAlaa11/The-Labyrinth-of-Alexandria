@@ -28,7 +28,13 @@ public final class GameRegistry implements GameRepository {
         mazeCatalogue = new MazeCatalogue(
                 List.of(
                         new JsonMazeAdapter("mazes/maze-01.json"),
-                        new LegacyTextMazeAdapter("mazes/maze-02.txt")),
+                        new LegacyTextMazeAdapter("mazes/maze-02.txt"),
+                        new PatternMazeSource("maze-dfs", "The Forgotten Passage",
+                                PatternMazeSource.Pattern.DEPTH_FIRST, 22301L),
+                        new PatternMazeSource("maze-prim", "The Shifting Galleries",
+                                PatternMazeSource.Pattern.RANDOMIZED_PRIM, 22302L),
+                        new PatternMazeSource("maze-rooms", "The Chamber Complex",
+                                PatternMazeSource.Pattern.ROOMS, 22303L)),
                 new MazeValidator());
     }
 

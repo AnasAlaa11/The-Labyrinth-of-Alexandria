@@ -99,3 +99,12 @@ $maze: '/assets/game/maze';
 .direction-pad button:disabled { opacity: .35; cursor: not-allowed; }
 @media (max-width: 520px) { .board-panel { padding: 15px; } .board-controls { align-items: flex-start; } .board-legend { gap: 8px 11px; } .maze-board { min-width: max(290px, calc(var(--maze-columns) * var(--cell-min))); } }
 @media (max-width: 370px) { .board-controls { flex-direction: column; } .direction-pad { align-self: flex-end; } }
+
+/* A guardian can share the entrance with the respawned hero after contact.
+   Render both occupants explicitly instead of letting the hero marker hide the enemy. */
+.collision-marker { position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center;
+  gap: 1px; width: 88%; height: 72%; border: 1px solid #f6df9d; border-radius: 999px;
+  background: linear-gradient(90deg, #ba8849 0 50%, #8a4d49 50% 100%);
+  color: #fff2d3; font: 700 clamp(6px, .8vw, 10px) 'Space Grotesk', sans-serif;
+  box-shadow: 0 0 0 3px rgba(213,174,104,.19), 0 0 13px rgba(224,188,120,.55); }
+.collision-marker small { font: inherit; color: #ffe5d9; }

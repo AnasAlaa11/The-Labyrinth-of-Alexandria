@@ -11,9 +11,10 @@ import java.util.Objects;
  * Medium-level movement: chase the hero greedily while it is within a Manhattan sensing radius;
  * otherwise wander using the session's seeded random source.
  *
- * <p>Within the radius, only legal moves that strictly reduce the current Manhattan distance are
- * considered. The first best move in {@link MovementContext#legalMoves()} order wins a tie. If no
- * legal move improves the distance, this strategy stays in place (the provisional UQ-06 policy).</p>
+ * <p>Within the radius, the strategy chooses the legal neighbour with the smallest Manhattan
+ * distance. It prefers a move that reduces the distance, but if walls or occupied cells make
+ * that impossible it still takes the best available legal step instead of freezing. The first
+ * best move in {@link MovementContext#legalMoves()} order wins a tie.</p>
  */
 public final class GreedyChaseStrategy implements EnemyMovementStrategy {
 
@@ -36,7 +37,7 @@ public final class GreedyChaseStrategy implements EnemyMovementStrategy {
      * Returns the enemy's next proposed position without mutating game state.
      *
      * @param ctx the immutable movement snapshot and session random source
-     * @return a legal adjacent move, or the current position when no move is available / improves distance
+     * @return the best legal adjacent move, or the current position when no legal move exists
      */
     @Override
     public Position nextPosition(MovementContext ctx) {
@@ -51,9 +52,10 @@ public final class GreedyChaseStrategy implements EnemyMovementStrategy {
             return legal.get(ctx.random().nextInt(legal.size()));
         }
 
-        Position bestMove = ctx.self();
-        int bestDistance = currentDistance;
-        for (Position candidate : legal) {
+        Position bestMove = legal.get(0);
+        int bestDistance = bestMove.manhattan(ctx.hero());
+        for (int i = 1; i < legal.size(); i++) {
+            Position candidate = legal.get(i);
             int candidateDistance = candidate.manhattan(ctx.hero());
             if (candidateDistance < bestDistance) {
                 bestMove = candidate;
