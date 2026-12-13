@@ -55,13 +55,13 @@ class GreedyChaseStrategyTest {
     }
 
     @Test
-    void staysWhenEveryReducingMoveIsBlocked() {
+    void choosesTheClosestLegalMoveInsteadOfFreezingWhenTheDirectChaseIsBlocked() {
         Position self = new Position(2, 2);
         Position hero = new Position(3, 2);
         ScriptedRandom random = new ScriptedRandom().ints(0);
         MovementContext ctx = new MovementContext(self, hero, maze, Set.of(hero), random);
 
-        assertEquals(self, new GreedyChaseStrategy(3).nextPosition(ctx));
+        assertEquals(new Position(2, 1), new GreedyChaseStrategy(3).nextPosition(ctx));
         assertEquals(0, random.draws);
     }
 

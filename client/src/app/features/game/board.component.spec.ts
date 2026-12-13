@@ -38,6 +38,23 @@ describe('BoardComponent', () => {
     expect(cells[5].querySelector('.gem-marker')).not.toBeNull();
   });
 
+  it('keeps an enemy visible when it shares the entrance with a respawned hero', async () => {
+    await TestBed.configureTestingModule({ imports: [BoardComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(BoardComponent);
+    const overlappingState: GameState = {
+      ...state,
+      hero: { ...state.hero, x: 1, y: 0 },
+      enemies: [{ id: 1, position: { x: 1, y: 0 } }]
+    };
+    fixture.componentRef.setInput('state', overlappingState);
+    fixture.detectChanges();
+
+    const entranceCell = fixture.nativeElement.querySelectorAll('.maze-cell')[1] as HTMLElement;
+    expect(entranceCell.querySelector('.collision-marker')).not.toBeNull();
+    expect(entranceCell.querySelector('.enemy-marker')).toBeNull();
+    expect(entranceCell.querySelector('.hero-marker')).toBeNull();
+  });
+
   it('does not emit movement intent while disabled', async () => {
     await TestBed.configureTestingModule({ imports: [BoardComponent] }).compileComponents();
     const fixture = TestBed.createComponent(BoardComponent);

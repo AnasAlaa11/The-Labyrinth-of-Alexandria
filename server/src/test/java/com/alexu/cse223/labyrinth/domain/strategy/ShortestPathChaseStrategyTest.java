@@ -46,6 +46,19 @@ class ShortestPathChaseStrategyTest {
     }
 
     @Test
+    void recalculatesTheShortestRouteAfterAnOccupiedCellBecomesFree() {
+        Position self = new Position(3, 2);
+        Position hero = new Position(5, 2);
+        MovementContext blocked = new MovementContext(
+                self, hero, maze, Set.of(new Position(4, 2)), new ScriptedRandom());
+        MovementContext clear = new MovementContext(
+                self, hero, maze, Set.of(), new ScriptedRandom());
+
+        assertEquals(new Position(3, 1), strategy.nextPosition(blocked));
+        assertEquals(new Position(4, 2), strategy.nextPosition(clear));
+    }
+
+    @Test
     void staysWhenNoRouteExists() {
         Position self = new Position(3, 2);
         Set<Position> occupied = Set.of(

@@ -145,6 +145,29 @@ class GameEngineTest {
     }
 
     @Test
+    void enemyRemainsInTheAuthoritativeStateWhenContactOccursOnTheEntrance() {
+        Enemy enemy = new Enemy(1, new Position(4, 2), new FixedStrategy(new Position(3, 2)));
+        Fixture f = new Fixture(TestMazes.of(
+                "########",
+                "#......#",
+                "#..S...#",
+                "#......#",
+                "#......#",
+                "#......#",
+                "#.....E#",
+                "########"), new ScriptedRandom(), List.of(enemy));
+
+        f.engine.play(f.session, Direction.DOWN);
+        TurnResult result = f.engine.play(f.session, Direction.UP);
+
+        assertEquals(2, f.session.hero().lives());
+        assertEquals(new Position(3, 2), f.session.hero().position());
+        assertEquals(new Position(3, 2), enemy.position());
+        assertEquals(1, f.session.enemies().size());
+        assertEquals(LifeLost.ENEMY_CONTACT, ((LifeLost) result.events().get(1)).cause());
+    }
+
+    @Test
     void enemyWalkingIntoTheHeroCostsALife() {
         Enemy enemy = new Enemy(1, new Position(3, 1), new FixedStrategy(new Position(2, 1)));
         Fixture f = corridor(List.of(enemy));
