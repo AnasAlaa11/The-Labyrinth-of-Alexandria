@@ -10,27 +10,35 @@
 
   <div class="board-viewport">
     <div class="maze-board" [style.--maze-columns]="state.maze.width">
-      <div class="maze-row" *ngFor="let row of state.maze.tiles; let y = index"
+      <div class="maze-row" *ngFor="let row of mazeView.rows; let y = index"
         [style.gridTemplateColumns]="'repeat(' + state.maze.width + ', minmax(0, 1fr))'">
-        <div *ngFor="let tile of row; let x = index"
+        <div *ngFor="let cell of row; let x = index"
           class="maze-cell"
-          [class.cell--wall]="tile === 'WALL'"
-          [class.cell--floor]="tile === 'FLOOR'"
-          [class.cell--entrance]="tile === 'ENTRANCE'"
-          [class.cell--exit]="tile === 'EXIT'"
-          [class.cell--well]="tile === 'WELL'"
-          [class.cell--loophole]="tile === 'LOOPHOLE'"
+          [class.cell--wall]="cell.tile === 'WALL'"
+          [class.cell--floor]="cell.tile === 'FLOOR'"
+          [class.cell--entrance]="cell.tile === 'ENTRANCE'"
+          [class.cell--exit]="cell.tile === 'EXIT'"
+          [class.cell--well]="cell.tile === 'WELL'"
+          [class.cell--loophole]="cell.tile === 'LOOPHOLE'"
           [class.cell--occupied]="isHero(x, y) || isEnemy(x, y) || isGem(x, y)"
-          [attr.aria-label]="cellDescription(tile, x, y)"
-          [attr.title]="cellDescription(tile, x, y)">
-          <span class="terrain-mark" *ngIf="tileSymbol(tile)">{{ tileSymbol(tile) }}</span>
-          <span class="gem-marker" *ngIf="isGem(x, y)" aria-hidden="true">◆</span>
-          <span class="collision-marker" *ngIf="isHeroAndEnemy(x, y)" aria-hidden="true">
-            <span>✦</span><small>E</small>
-          </span>
-          <span class="enemy-marker" *ngIf="isEnemy(x, y) && !isHero(x, y)" aria-hidden="true">E</span>
-          <span class="hero-marker" *ngIf="isHero(x, y) && !isEnemy(x, y)" aria-hidden="true">✦</span>
+          [attr.data-x]="x"
+          [attr.data-y]="y"
+          [attr.data-tile]="cell.tile"
+          [attr.aria-label]="cellDescription(cell.tile, x, y)"
+          [attr.title]="cellDescription(cell.tile, x, y)">
+          <div class="maze-cell__environment" aria-hidden="true" [ngClass]="cell.envClass"
+            [style.--rot]="cell.rotation + 'deg'" [style.--lw]="cell.warm" [style.--lc]="cell.cool" [style.--dm]="cell.dim"></div>
+          <div class="maze-cell__markers">
+            <app-gem-sprite *ngIf="isGem(x, y)" [spawned]="isGemSpawned(x, y)" />
+            <app-enemy-sprite *ngFor="let enemy of enemiesAt(x, y)" [enemyId]="enemy.id" [alert]="isHunting(enemy)" />
+            <app-hero-sprite *ngIf="isHero(x, y)" />
+            <app-gem-burst *ngIf="isGemCollected(x, y)" />
+          </div>
         </div>
+      </div>
+      <div class="maze-atmosphere" aria-hidden="true">
+        <i *ngFor="let l of mazeView.lights" class="maze-light" [ngClass]="'maze-light--' + l.kind"
+          [style.left.%]="l.left" [style.top.%]="l.top" [style.width.%]="l.size" [style.animationDelay.s]="l.delay"></i>
       </div>
     </div>
   </div>

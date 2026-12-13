@@ -6,27 +6,89 @@ h2 { margin: 7px 0 4px; color: #e9e9de; font: 600 19px 'Space Grotesk', sans-ser
 .board-heading p { margin: 0; color: #82918b; font-size: 10px; }
 .board-heading p span { padding: 0 3px; color: #b9a074; }
 .map-stamp { margin-top: 7px; padding: 6px 8px; border: 1px solid rgba(146,163,149,.18); border-radius: 3px; color: #84968d; font: 8px 'DM Mono', monospace; letter-spacing: .09em; }
-.board-viewport { width: 100%; overflow: auto; padding: 11px; border: 1px solid rgba(150,170,153,.12); border-radius: 5px; background: radial-gradient(circle at 50% 48%, rgba(60,79,75,.18), rgba(9,17,23,.6)); }
-.maze-board { display: flex; flex-direction: column; width: 100%; min-width: 340px; max-width: 760px; margin: 0 auto; gap: 2px; }
-.maze-row { display: grid; gap: 2px; }
-.maze-cell { position: relative; display: grid; place-items: center; min-width: 0; aspect-ratio: 1; overflow: hidden; border-radius: 2px; transition: background .12s ease; }
-.cell--wall { background: linear-gradient(145deg, #35434b, #26333c); box-shadow: inset 0 0 0 1px rgba(162,177,168,.07), inset 0 2px 4px rgba(0,0,0,.25); }
-.cell--floor { background: #14242b; box-shadow: inset 0 0 0 1px rgba(125,154,143,.07); }
-.cell--entrance { background: rgba(79,124,137,.65); box-shadow: inset 0 0 0 1px rgba(128,188,196,.4); }
-.cell--exit { background: rgba(82,130,100,.67); box-shadow: inset 0 0 0 1px rgba(151,204,155,.45); }
-.cell--well { background: rgba(91,65,117,.76); box-shadow: inset 0 0 0 1px rgba(177,146,208,.38); }
-.cell--loophole { background: rgba(40,116,112,.72); box-shadow: inset 0 0 0 1px rgba(111,204,189,.39); }
-.terrain-mark { color: rgba(231,237,224,.72); font: 500 clamp(5px, .7vw, 9px) 'DM Mono', monospace; letter-spacing: -.08em; }
-.cell--wall .terrain-mark { color: #63737a; }
-.gem-marker, .enemy-marker, .hero-marker { position: absolute; display: grid; place-items: center; width: 74%; height: 74%; border-radius: 50%; font: 700 clamp(7px, 1vw, 12px) 'Space Grotesk', sans-serif; }
-.gem-marker { color: #8bdbd0; font-size: clamp(8px, 1.3vw, 15px); filter: drop-shadow(0 0 5px rgba(139,219,208,.8)); }
-.enemy-marker { border: 1px solid rgba(242,138,119,.68); background: #8a4d49; color: #ffe5d9; box-shadow: 0 0 12px rgba(223,117,98,.28); }
-.hero-marker { z-index: 2; border: 1px solid #f6df9d; background: radial-gradient(circle at 35% 30%, #f4d99a, #ba8849); color: #18242a; box-shadow: 0 0 0 3px rgba(213,174,104,.19), 0 0 15px rgba(224,188,120,.7); font-size: clamp(10px, 1.5vw, 17px); }
-.board-legend { display: flex; flex-wrap: wrap; gap: 10px 15px; margin: 14px 0 17px; color: #8c9b94; font-size: 9px; }
-.board-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.legend-swatch, .legend-entity { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
-.swatch-wall { background: #394851; } .swatch-floor { background: #20343b; } .swatch-entrance { background: #6394a0; } .swatch-exit { background: #6c9e79; } .swatch-well { background: #8668a4; } .swatch-loop { background: #398e87; }
-.entity-hero { border-radius: 50%; background: #dfb66e; } .entity-enemy { background: #a95d55; } .entity-gem { transform: rotate(45deg) scale(.75); background: #8bdbd0; }
+/* ===== Drowned Alexandrian Archive: maze environment (board viewport only) =====
+   Scale-independent: all depth effects are %-based gradients (no px shadows), so 8x8 and 40x40 look alike.
+   Light comes from the north-west: N/W wall caps catch highlight, floors beside N/W walls take the longest shadow. */
+$maze: '/assets/game/maze';
+.board-viewport { width: 100%; overflow: auto; padding: 11px; border: 1px solid rgba(150,170,153,.12); border-radius: 5px; background: radial-gradient(circle at 50% 48%, #0f1c22, #05090c 85%); }
+.maze-board { --cell-min: 22px; position: relative; isolation: isolate; display: flex; flex-direction: column; width: 100%; min-width: max(340px, calc(var(--maze-columns) * var(--cell-min))); max-width: max(760px, calc(var(--maze-columns) * var(--cell-min))); margin: 0 auto; gap: 0; background: #0b1419; box-shadow: 0 0 0 2px #0a1014, 0 8px 24px rgba(0,0,0,.55); }
+.maze-row { display: grid; gap: 0; }
+/* Integration contract: .maze-cell (z auto, isolated) > __environment (z 0) < __markers (z 2). Entities go ONLY in __markers. */
+.maze-cell { position: relative; isolation: isolate; display: block; min-width: 0; aspect-ratio: 1; overflow: hidden; background: #0b1216; }
+.cell--occupied { z-index: 2; }
+.maze-cell__environment {
+  position: absolute; inset: 0; z-index: 0; background-size: 100% 100%; background-repeat: no-repeat;
+  --lw: 0; --lc: 0; --dm: .5;
+  --lw-g: linear-gradient(rgba(255,168,78,calc(var(--lw) * .2)), rgba(255,168,78,calc(var(--lw) * .2)));
+  --lc-g: linear-gradient(rgba(64,222,200,calc(var(--lc) * .13)), rgba(64,222,200,calc(var(--lc) * .13)));
+  --dm-g: linear-gradient(rgba(3,10,14,calc(var(--dm) * .34)), rgba(3,10,14,calc(var(--dm) * .34)));
+}
+.maze-cell__markers { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; }
+/* Shared cell: both occupants stay visible. */
+.maze-cell__markers:has(.hero-marker):has(.enemy-marker) .hero-marker { width: 68%; height: 68%; right: 0; bottom: 0; }
+.maze-cell__markers:has(.hero-marker):has(.enemy-marker) .enemy-marker { width: 68%; height: 68%; left: 0; top: 0; }
+
+/* ---- floors (shadows > light > weathering > water > stone) ---- */
+.cell--floor .maze-cell__environment, .cell--entrance .maze-cell__environment, .cell--exit .maze-cell__environment, .cell--well .maze-cell__environment, .cell--loophole .maze-cell__environment {
+  background-image: var(--g-n, none), var(--g-w, none), var(--g-s, none), var(--g-e, none), var(--dg-nw, none), var(--dg-ne, none), var(--dg-se, none), var(--dg-sw, none),
+    var(--lw-g), var(--lc-g), var(--dm-g), var(--wt, none), var(--wx, none), var(--tx);
+}
+.floor-v0 { --tx: url('#{$maze}/floor-0.svg'); } .floor-v1 { --tx: url('#{$maze}/floor-1.svg'); } .floor-v2 { --tx: url('#{$maze}/floor-2.svg'); }
+.floor-v3 { --tx: url('#{$maze}/floor-3.svg'); } .floor-v4 { --tx: url('#{$maze}/floor-4.svg'); } .floor-v5 { --tx: url('#{$maze}/floor-5.svg'); }
+.water { --wt: linear-gradient(rgba(16,118,126,.22), rgba(8,66,84,.3)); --wx: url('#{$maze}/water.svg'); }
+.maze-cell__environment { --sa: rgba(2,7,10,.85) 0, rgba(2,7,10,.6) 5%, rgba(2,7,10,.3) 24%, rgba(2,7,10,0) 54%; --sb: rgba(2,7,10,.6) 0, rgba(2,7,10,.34) 6%, rgba(2,7,10,.12) 20%, rgba(2,7,10,0) 38%; }
+.shade-n { --g-n: linear-gradient(to bottom, var(--sa)); } .shade-w { --g-w: linear-gradient(to right, var(--sa)); }
+.shade-s { --g-s: linear-gradient(to top, var(--sb)); } .shade-e { --g-e: linear-gradient(to left, var(--sb)); }
+.dg-nw { --dg-nw: radial-gradient(circle at 0 0, rgba(2,7,10,.6), rgba(2,7,10,0) 55%); } .dg-ne { --dg-ne: radial-gradient(circle at 100% 0, rgba(2,7,10,.45), rgba(2,7,10,0) 50%); }
+.dg-se { --dg-se: radial-gradient(circle at 100% 100%, rgba(2,7,10,.4), rgba(2,7,10,0) 45%); } .dg-sw { --dg-sw: radial-gradient(circle at 0 100%, rgba(2,7,10,.45), rgba(2,7,10,0) 50%); }
+
+.tile-entrance{--tx:url('#{$maze}/entrance.svg')}
+[class*=tile-]::before{content:'';position:absolute;inset:0;background:var(--sp) 0 0/100%}
+.tile-exit,.swatch-exit{--sp:url('#{$maze}/exit.svg')}.tile-well,.swatch-well{--sp:url('#{$maze}/well.svg')}.tile-loophole,.swatch-loop{--sp:url('#{$maze}/loophole.svg')}
+
+/* ---- floor decoration (plain floor only, deterministic, small) ---- */
+.cell--floor .maze-cell__environment[class*='deco-']::before { content: ''; position: absolute; inset: 14%; background: center / contain no-repeat; transform: rotate(var(--rot, 0deg)); opacity: .82; }
+.deco-parchment::before { background-image: url('#{$maze}/deco-parchment.svg'); } .deco-rubble::before { background-image: url('#{$maze}/deco-rubble.svg'); }
+.deco-puddle::before { background-image: url('#{$maze}/deco-puddle.svg'); inset: 4% !important; } .deco-glyph::before { background-image: url('#{$maze}/deco-glyph.svg'); opacity: .6 !important; }
+.deco-column::before { background-image: url('#{$maze}/deco-column.svg'); opacity: .9 !important; }
+.deco-inlay::before { background-image: url('#{$maze}/deco-inlay.svg') !important; background-size: 100% 100% !important; inset: 0 !important; opacity: .85 !important; }
+
+/* ---- walls: dark masonry body, lit stone caps on every exposed edge, neighbour-aware corners ---- */
+.cell--wall .maze-cell__environment {
+  background-image: var(--lw-g), var(--lc-g), var(--cap-n, none), var(--cap-w, none), var(--cap-s, none), var(--cap-e, none),
+    var(--po-nw, none), var(--po-ne, none), var(--po-se, none), var(--po-sw, none),
+    var(--dp-n, none), var(--dp-e, none), var(--dp-s, none), var(--dp-w, none), var(--dm-g), var(--tx);
+}
+.wall-v0 { --tx: url('#{$maze}/wall-0.svg'); } .wall-v1 { --tx: url('#{$maze}/wall-1.svg'); } .wall-v2 { --tx: url('#{$maze}/wall-2.svg'); }
+.wall-v3 { --tx: url('#{$maze}/wall-3.svg'); } .wall-v4 { --tx: url('#{$maze}/wall-4.svg'); } .wall-v5 { --tx: url('#{$maze}/wall-5.svg'); }
+.mass-v0 { --tx: url('#{$maze}/wall-mass-0.svg'); } .mass-v1 { --tx: url('#{$maze}/wall-mass-1.svg'); }
+.maze-cell__environment { --cl: #05090c 0 2%, #a7b2a3 2% 4.5%, #727e76 4.5% 14%, #3d4944 14% 17%, #070d10 17% 19%, rgba(7,13,16,.3) 19% 25%, rgba(7,13,16,0) 31%; --cd: #05090c 0 2%, #7d8981 2% 4%, #56625b 4% 12%, #36413c 12% 15%, #070d10 15% 17%, rgba(7,13,16,.26) 17% 22%, rgba(7,13,16,0) 28%; --dk: rgba(30,150,144,.34), rgba(30,150,144,0) 46%; }
+.open-n { --cap-n: linear-gradient(to bottom, var(--cl)); } .open-w { --cap-w: linear-gradient(to right, var(--cl)); }
+.open-s { --cap-s: linear-gradient(to top, var(--cd)); } .open-e { --cap-e: linear-gradient(to left, var(--cd)); }
+.post-nw { --po-nw: linear-gradient(135deg, #727e76 0 14%, #070d10 14% 17%, rgba(7,13,16,0) 18%); } .post-ne { --po-ne: linear-gradient(225deg, #727e76 0 14%, #070d10 14% 17%, rgba(7,13,16,0) 18%); }
+.post-se { --po-se: linear-gradient(315deg, #56625b 0 14%, #070d10 14% 17%, rgba(7,13,16,0) 18%); } .post-sw { --po-sw: linear-gradient(45deg, #56625b 0 14%, #070d10 14% 17%, rgba(7,13,16,0) 18%); }
+.damp-n { --dp-n: linear-gradient(to bottom, var(--dk)); } .damp-s { --dp-s: linear-gradient(to top, var(--dk)); } .damp-w { --dp-w: linear-gradient(to right, var(--dk)); } .damp-e { --dp-e: linear-gradient(to left, var(--dk)); }
+.cell--wall .maze-cell__environment[class*='wd-']::before { content: ''; position: absolute; inset: 0; background: center / 100% 100% no-repeat; transform: rotate(var(--rot, 0deg)); opacity: .9; }
+.wd-frieze::before { background-image: url('#{$maze}/wall-frieze.svg'); } .wd-niche::before { background-image: url('#{$maze}/wall-niche.svg'); }
+.cell--wall .maze-cell__environment.torch::after { content: ''; position: absolute; inset: 0; background: url('#{$maze}/torch.svg') center / 88% no-repeat; transform: rotate(var(--rot, 0deg)); }
+
+/* ---- atmosphere: soft vignette + small local glows only (occlusion is handled per cell by line-of-sight light) ---- */
+.maze-atmosphere { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; background: radial-gradient(ellipse at 50% 50%, transparent 64%, rgba(2,8,12,.4) 100%); }
+.maze-light { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; mix-blend-mode: screen; }
+.maze-light--torch { background: radial-gradient(circle, rgba(255,176,84,.22), rgba(255,140,60,.07) 45%, transparent 68%); animation: torch-flicker 3.4s ease-in-out infinite; }
+.maze-light--entrance { background: radial-gradient(circle, rgba(255,190,100,.18), transparent 66%); }
+.maze-light--exit, .maze-light--loophole { background: radial-gradient(circle, rgba(80,230,210,.2), transparent 66%); }
+.maze-light--well { background: radial-gradient(circle, rgba(60,170,180,.18), transparent 66%); }
+@keyframes torch-flicker { 0%, 100% { opacity: .85; } 40% { opacity: 1; } 70% { opacity: .72; } }
+@media (prefers-reduced-motion: reduce) { .maze-light--torch { animation: none; } }
+/* Gem sharing a cell: tuck it into a corner the other occupants leave free (enemy still paints above it). */
+.maze-cell__markers:has(.enemy-marker) .gem-marker, .maze-cell__markers:has(.hero-marker) .gem-marker { width: 40%; height: 40%; right: 0; top: 0; }
+.maze-cell__markers:has(.gem-marker):not(:has(.hero-marker)) .enemy-marker { width: 76%; height: 76%; left: 0; bottom: 0; }
+.board-legend{display:flex;flex-wrap:wrap;gap:10px 15px;margin:14px 0 17px;color:#8c9b94;font-size:9px}
+.board-legend span{display:inline-flex;align-items:center;gap:6px}
+.legend-swatch,.legend-entity{width:14px;height:14px;background:var(--sp) 0 0/100%}.legend-swatch{background-color:#7f867b}
+.swatch-wall{--sp:url(#{$maze}/wall-0.svg)}.swatch-floor{--sp:url(#{$maze}/floor-0.svg)}.swatch-entrance{--sp:url(#{$maze}/entrance.svg)}
+.entity-hero{--sp:url(/assets/game/characters/hero.svg)}.entity-enemy{--sp:url(/assets/game/characters/guardian-0.svg)}.entity-gem{--sp:url(/assets/game/gems/archive-crystal.svg)}
 .board-controls { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 17px; border-top: 1px solid rgba(156,171,156,.13); }
 .controls-copy { display: grid; gap: 6px; }
 .controls-copy strong { color: #dce2d7; font: 600 12px 'Space Grotesk', sans-serif; }
@@ -35,7 +97,7 @@ h2 { margin: 7px 0 4px; color: #e9e9de; font: 600 19px 'Space Grotesk', sans-ser
 .direction-pad button { border: 1px solid rgba(178,168,137,.25); border-radius: 4px; background: #273940; color: #e0d4b6; cursor: pointer; font-size: 16px; }
 .direction-pad button:hover:not(:disabled) { background: #3a5555; border-color: #93b4a2; }
 .direction-pad button:disabled { opacity: .35; cursor: not-allowed; }
-@media (max-width: 520px) { .board-panel { padding: 15px; } .board-controls { align-items: flex-start; } .board-legend { gap: 8px 11px; } .maze-board { min-width: 290px; } }
+@media (max-width: 520px) { .board-panel { padding: 15px; } .board-controls { align-items: flex-start; } .board-legend { gap: 8px 11px; } .maze-board { min-width: max(290px, calc(var(--maze-columns) * var(--cell-min))); } }
 @media (max-width: 370px) { .board-controls { flex-direction: column; } .direction-pad { align-self: flex-end; } }
 
 /* A guardian can share the entrance with the respawned hero after contact.

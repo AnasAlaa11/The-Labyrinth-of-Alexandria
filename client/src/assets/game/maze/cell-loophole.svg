@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><radialGradient id="p" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#d9fff7"/><stop offset=".35" stop-color="#3fc7b6"/><stop offset=".8" stop-color="#0d4b5a"/><stop offset="1" stop-color="#062431"/></radialGradient>
+<radialGradient id="g2" cx=".5" cy=".5" r=".5"><stop offset=".5" stop-color="#4fe0cb" stop-opacity=".55"/><stop offset="1" stop-color="#4fe0cb" stop-opacity="0"/></radialGradient></defs>
+<circle cx="32" cy="32" r="31" fill="url(#g2)"/>
+<path d="M32 3 61 32 32 61 3 32Z" fill="#b8883c" stroke="#3b2711" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M32 9 55 32 32 55 9 32Z" fill="#7a5420" stroke="#f0cf86" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M32 14 50 32 32 50 14 32Z" fill="url(#p)" stroke="#3b2711" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M32 22c7 0 10 6 6 10-3 3-9 2-9-3 0-3 3-5 6-4" fill="none" stroke="#e8fffb" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>
+<circle cx="32" cy="32" r="2" fill="#fff"/>
+<circle cx="32" cy="3.5" r="1.6" fill="#f6e2a4"/><circle cx="60.5" cy="32" r="1.6" fill="#f6e2a4"/><circle cx="32" cy="60.5" r="1.6" fill="#f6e2a4"/><circle cx="3.5" cy="32" r="1.6" fill="#f6e2a4"/>
+</svg>
