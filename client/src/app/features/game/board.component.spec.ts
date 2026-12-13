@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { GameState, MazeCellType } from '../../core/models/game-state.model';
 import { BoardComponent } from './board.component';
+import { buildMazeView } from './maze-rendering/maze-view';
 
 const state: GameState = {
   gameId: 'game-1', playerName: 'Explorer', levelId: 'easy', seed: 1,
@@ -61,6 +62,18 @@ async function createBoard(testState: GameState, inputs: { disabled?: boolean; m
   return fixture;
 }
 
+const TILE_CLASSES = ['tile-entrance', 'tile-exit', 'tile-well', 'tile-loophole'];
+
+/** Classes the template applied to a cell's environment layer, without the static layer class. */
+function envClasses(cell: Element): string[] {
+  const env = cell.querySelector(':scope > .maze-cell__environment') as HTMLElement;
+  return Array.from(env.classList).filter(c => c !== 'maze-cell__environment').sort();
+}
+
+function allEnvClasses(root: HTMLElement): string[][] {
+  return Array.from(root.querySelectorAll('.maze-cell')).map(envClasses);
+}
+
 describe('BoardComponent maze rendering', () => {
   it('renders the six server tile types and keeps semantic descriptions and entity slots', async () => {
     const fixture = await createBoard(state);
@@ -81,10 +94,17 @@ describe('BoardComponent maze rendering', () => {
       expect(cell.querySelector('.maze-cell__environment')?.getAttribute('aria-hidden')).toBe('true');
     }
 
-    expect(cells[1].querySelector('.terrain-detail--entrance')).not.toBeNull();
-    expect(cells[3].querySelector('.terrain-detail--exit')).not.toBeNull();
-    expect(cells[4].querySelector('.terrain-detail--well')).not.toBeNull();
-    expect(cells[5].querySelector('.terrain-detail--loophole')).not.toBeNull();
+    // Special tiles are floor-backed environment art (CSS/SVG layers), selected by a tile-* class on the environment layer.
+    const specialTile: Array<[number, string]> = [[1, 'tile-entrance'], [3, 'tile-exit'], [4, 'tile-well'], [5, 'tile-loophole']];
+    for (const [index, tileClass] of specialTile) {
+      const classes = envClasses(cells[index]);
+      expect(classes).toContain(tileClass);
+      expect(classes.filter(c => TILE_CLASSES.includes(c))).toEqual([tileClass]);
+      expect(classes.some(c => /^floor-v\d$/.test(c))).toBe(true);
+    }
+    for (const index of [0, 2]) {
+      expect(envClasses(cells[index]).filter(c => TILE_CLASSES.includes(c))).toEqual([]);
+    }
     expect(cells[1].querySelector('.hero-marker')).not.toBeNull();
     expect(cells[3].querySelector('.enemy-marker')).not.toBeNull();
     expect(cells[5].querySelector('.gem-marker')).not.toBeNull();
@@ -114,11 +134,12 @@ describe('BoardComponent maze rendering', () => {
     const fixture = await createBoard(stateForTiles(rectangularTiles(width, height)));
     const cells = fixture.nativeElement.querySelectorAll('.maze-cell') as NodeListOf<HTMLElement>;
     const board = fixture.nativeElement.querySelector('.maze-board') as HTMLElement;
+    const rows = fixture.nativeElement.querySelectorAll('.maze-row') as NodeListOf<HTMLElement>;
 
     expect(cells).toHaveLength(width * height);
     expect(board.style.getPropertyValue('--maze-columns')).toBe(String(width));
-    expect(board.getAttribute('data-maze-width')).toBe(String(width));
-    expect(board.getAttribute('data-maze-height')).toBe(String(height));
+    expect(rows).toHaveLength(height);
+    rows.forEach(row => expect(row.querySelectorAll(':scope > .maze-cell')).toHaveLength(width));
     expect(cells[0].getAttribute('data-tile')).toBe('ENTRANCE');
     expect(cells[0].getAttribute('data-x')).toBe('0');
     expect(cells[0].getAttribute('data-y')).toBe('0');
@@ -129,37 +150,40 @@ describe('BoardComponent maze rendering', () => {
   });
 
   it('derives wall edges, void sides and rounded corners from neighboring tiles', async () => {
-    const maze = stateForTiles([
+    const tiles: MazeCellType[][] = [
       ['WALL', 'FLOOR', 'WALL'],
       ['WALL', 'WALL', 'FLOOR'],
       ['FLOOR', 'FLOOR', 'WALL']
-    ]);
-    const fixture = await createBoard(maze);
+    ];
+    const fixture = await createBoard(stateForTiles(tiles));
     const cells = fixture.nativeElement.querySelectorAll('.maze-cell') as NodeListOf<HTMLElement>;
 
-    // (0, 0): outside map to the north/west (void), floor to the east, wall to the south.
-    expect(cells[0].classList.contains('wall-void--north')).toBe(true);
-    expect(cells[0].classList.contains('wall-void--west')).toBe(true);
-    expect(cells[0].classList.contains('wall-edge--east')).toBe(true);
-    expect(cells[0].classList.contains('wall-edge--south')).toBe(false);
-    expect(cells[0].classList.contains('wall-round--ne')).toBe(false);
+    // (0, 0): the map boundary (north/west) and the wall to the south expose no face; only the east side meets floor.
+    const corner = envClasses(cells[0]);
+    expect(corner).toContain('open-e');
+    for (const side of ['n', 'w', 's']) expect(corner).not.toContain(`open-${side}`);
+    expect(corner.some(c => c.startsWith('cor-'))).toBe(false);
+    expect(corner.some(c => c.startsWith('wall-v'))).toBe(true);
 
     // (1, 1): floor to the north, east and south, a wall to the west.
-    const center = cells[4];
-    for (const side of ['north', 'east', 'south']) {
-      expect(center.classList.contains(`wall-edge--${side}`)).toBe(true);
-    }
-    expect(center.classList.contains('wall-edge--west')).toBe(false);
-    // North and east are open, but a wall touches the NE and SE diagonals, so those corners stay square.
-    expect(center.classList.contains('wall-round--ne')).toBe(false);
-    expect(center.classList.contains('wall-round--se')).toBe(false);
-    expect(center.classList.contains('wall-round--nw')).toBe(false);
-    expect(center.classList.contains('wall-shape--end')).toBe(true);
+    const center = envClasses(cells[4]);
+    for (const side of ['n', 'e', 's']) expect(center).toContain(`open-${side}`);
+    expect(center).not.toContain('open-w');
+    // Convex corners appear where two adjacent sides are exposed.
+    expect(center).toEqual(expect.arrayContaining(['cor-ne', 'cor-se']));
+    expect(center).not.toContain('cor-nw');
+    expect(center).not.toContain('cor-sw');
 
-    // Walkable cells are shaded by the walls touching them.
-    expect(cells[1].classList.contains('floor-shade--west')).toBe(true);
-    expect(cells[1].classList.contains('floor-shade--south')).toBe(true);
-    expect(cells[1].classList.contains('wall-edge--north')).toBe(false);
+    // Walkable cells are shaded on every side that touches a wall or the map boundary.
+    const floor = envClasses(cells[1]); // (1, 0)
+    expect(floor).toEqual(expect.arrayContaining(['shade-n', 'shade-w', 'shade-e', 'shade-s']));
+    expect(floor.some(c => c.startsWith('open-'))).toBe(false);
+
+    // The template applies exactly what buildMazeView derives for every cell.
+    const view = buildMazeView(tiles);
+    view.rows.forEach((row, y) => row.forEach((cell, x) => {
+      expect(envClasses(cells[y * 3 + x])).toEqual(cell.envClass.split(' ').sort());
+    }));
   });
 
   it('rounds all four corners of a free-standing pillar', async () => {
@@ -168,11 +192,10 @@ describe('BoardComponent maze rendering', () => {
       ['FLOOR', 'WALL', 'FLOOR'],
       ['FLOOR', 'FLOOR', 'FLOOR']
     ]));
-    const pillar = (fixture.nativeElement.querySelectorAll('.maze-cell') as NodeListOf<HTMLElement>)[4];
-    expect(pillar.classList.contains('wall-shape--pillar')).toBe(true);
-    for (const corner of ['ne', 'nw', 'se', 'sw']) {
-      expect(pillar.classList.contains(`wall-round--${corner}`)).toBe(true);
-    }
+    const pillar = envClasses((fixture.nativeElement.querySelectorAll('.maze-cell') as NodeListOf<HTMLElement>)[4]);
+    for (const side of ['n', 'e', 's', 'w']) expect(pillar).toContain(`open-${side}`);
+    for (const corner of ['ne', 'nw', 'se', 'sw']) expect(pillar).toContain(`cor-${corner}`);
+    expect(pillar.some(c => c.startsWith('mass-v'))).toBe(false);
   });
 
   it('detects junction shapes from the matrix without any map identity', async () => {
@@ -184,24 +207,50 @@ describe('BoardComponent maze rendering', () => {
       ['FLOOR', 'FLOOR', 'WALL', 'FLOOR', 'FLOOR']
     ];
     const first = await createBoard({ ...stateForTiles(tiles), maze: { ...stateForTiles(tiles).maze, id: 'any-id-1' } });
-    const firstClasses = Array.from(first.nativeElement.querySelectorAll('.maze-cell') as NodeListOf<HTMLElement>)
-      .map(c => c.className);
-    expect(firstClasses[2 * 5 + 2]).toContain('wall-shape--cross');
-    expect(firstClasses[2 * 5 + 0]).toContain('wall-void--west');
-    expect(firstClasses[2 * 5 + 1]).toContain('wall-shape--straight');
+    const firstClasses = allEnvClasses(first.nativeElement);
+
+    // Cross-shaped junction: interior masonry whose four diagonals open onto floor (concave posts).
+    const junction = firstClasses[2 * 5 + 2];
+    expect(junction.some(c => c.startsWith('mass-v'))).toBe(true);
+    for (const corner of ['nw', 'ne', 'se', 'sw']) expect(junction).toContain(`post-${corner}`);
+    expect(junction.some(c => c.startsWith('open-'))).toBe(false);
+    // Boundary-side arm end: only the north and south faces meet floor, the map edge exposes nothing.
+    const armEnd = firstClasses[2 * 5 + 0];
+    expect(armEnd).toEqual(expect.arrayContaining(['open-n', 'open-s']));
+    expect(armEnd).not.toContain('open-w');
+    // Straight arm: floor on both sides, no corners.
+    const arm = firstClasses[2 * 5 + 1];
+    expect(arm).toEqual(expect.arrayContaining(['open-n', 'open-s']));
+    expect(arm.some(c => c.startsWith('cor-') || c.startsWith('post-'))).toBe(false);
 
     const second = await createBoard({ ...stateForTiles(tiles), maze: { ...stateForTiles(tiles).maze, id: 'totally-different' } });
-    const secondClasses = Array.from(second.nativeElement.querySelectorAll('.maze-cell') as NodeListOf<HTMLElement>)
-      .map(c => c.className);
-    expect(secondClasses).toEqual(firstClasses);
+    expect(allEnvClasses(second.nativeElement)).toEqual(firstClasses);
   });
 
-  it('anchors texture phase variables to the cell column and row', async () => {
-    const fixture = await createBoard(stateForTiles(rectangularTiles(12, 11)));
+  it('anchors floor variant and lighting variables to the cell column and row', async () => {
+    const tiles = rectangularTiles(12, 11);
+    const fixture = await createBoard(stateForTiles(tiles));
     const cells = fixture.nativeElement.querySelectorAll('.maze-cell') as NodeListOf<HTMLElement>;
-    const cell = cells[10 * 12 + 9] as HTMLElement; // x=9, y=10
-    expect(cell.style.getPropertyValue('--px')).toBe(String(9 % 8));
-    expect(cell.style.getPropertyValue('--py')).toBe(String(10 % 8));
+    const view = buildMazeView(tiles);
+
+    // x=9, y=10 is plain floor in this fixture: it needs a valid floor variant and its own per-cell variables.
+    const cell = cells[10 * 12 + 9];
+    const env = cell.querySelector('.maze-cell__environment') as HTMLElement;
+    const expected = view.rows[10][9];
+    expect(expected).toMatchObject({ x: 9, y: 10, tile: 'FLOOR' });
+    expect(envClasses(cell).filter(c => /^floor-v\d$/.test(c))).toHaveLength(1);
+    expect(envClasses(cell).filter(c => /^floor-v[0-5]$/.test(c))).toEqual(expected.envClass.split(' ').filter(c => /^floor-v/.test(c)));
+    expect(env.style.getPropertyValue('--rot')).toBe(`${expected.rotation}deg`);
+    expect(env.style.getPropertyValue('--lw')).toBe(String(expected.warm));
+    expect(env.style.getPropertyValue('--lc')).toBe(String(expected.cool));
+    expect(env.style.getPropertyValue('--dm')).toBe(String(expected.dim));
+
+    // Every cell maps to the view cell with the same column and row, and a repeat render is identical.
+    view.rows.forEach((row, y) => row.forEach((viewCell, x) => {
+      expect(envClasses(cells[y * 12 + x])).toEqual(viewCell.envClass.split(' ').sort());
+    }));
+    const again = await createBoard(stateForTiles(tiles));
+    expect(allEnvClasses(again.nativeElement)).toEqual(allEnvClasses(fixture.nativeElement));
   });
 
   it('renders a maximum-size 40x40 matrix with every cell, layer and special tile intact', async () => {
@@ -211,7 +260,16 @@ describe('BoardComponent maze rendering', () => {
     expect(cells).toHaveLength(1600);
     expect(fixture.nativeElement.querySelectorAll('.maze-cell__environment')).toHaveLength(1600);
     expect(fixture.nativeElement.querySelectorAll('.maze-cell__markers')).toHaveLength(1600);
-    expect(fixture.nativeElement.querySelectorAll('.terrain-detail')).toHaveLength(4);
+    for (const cellClass of ['cell--entrance', 'cell--exit', 'cell--well', 'cell--loophole']) {
+      expect(fixture.nativeElement.querySelectorAll(`.maze-cell.${cellClass}`)).toHaveLength(1);
+    }
+    for (const tileClass of TILE_CLASSES) {
+      expect(fixture.nativeElement.querySelectorAll(`.maze-cell__environment.${tileClass}`)).toHaveLength(1);
+    }
+    expect(envClasses(cells[0])).toContain('tile-entrance');
+    expect(envClasses(cells[38])).toContain('tile-loophole');
+    expect(envClasses(cells[20 * 40 + 20])).toContain('tile-well');
+    expect(envClasses(cells[39 * 40 + 39])).toContain('tile-exit');
     expect(cells[39 * 40 + 39].getAttribute('data-tile')).toBe('EXIT');
     expect(cells[38].getAttribute('data-tile')).toBe('LOOPHOLE'); // (width - 2, 0)
     expect(cells[20 * 40 + 20].getAttribute('data-tile')).toBe('WELL');
@@ -221,12 +279,26 @@ describe('BoardComponent maze rendering', () => {
   it('rebuilds terrain when the server supplies a different tile matrix', async () => {
     const fixture = await createBoard(stateForTiles([['WALL', 'FLOOR'], ['FLOOR', 'FLOOR']]));
     let cells = fixture.nativeElement.querySelectorAll('.maze-cell') as NodeListOf<HTMLElement>;
-    expect(cells[1].classList.contains('floor-shade--west')).toBe(true);
+    expect(envClasses(cells[1])).toContain('shade-w');
+    expect(envClasses(cells[1])).not.toContain('shade-s');
+    expect(envClasses(cells[0]).some(c => c.startsWith('open-'))).toBe(true);
     fixture.componentRef.setInput('state', stateForTiles([['FLOOR', 'FLOOR'], ['FLOOR', 'WALL']]));
     fixture.detectChanges();
     cells = fixture.nativeElement.querySelectorAll('.maze-cell') as NodeListOf<HTMLElement>;
-    expect(cells[1].classList.contains('floor-shade--west')).toBe(false);
-    expect(cells[1].classList.contains('floor-shade--south')).toBe(true);
+    expect(envClasses(cells[1])).not.toContain('shade-w');
+    expect(envClasses(cells[1])).toContain('shade-s');
+    expect(envClasses(cells[0]).some(c => c.startsWith('open-'))).toBe(false);
+    expect(envClasses(cells[3])).toEqual(expect.arrayContaining(['open-n', 'open-w', 'cor-nw']));
+  });
+
+  it('keeps the rendered terrain stable when a new state carries the same tile matrix', async () => {
+    const fixture = await createBoard(state);
+    const before = allEnvClasses(fixture.nativeElement);
+    const builtView = fixture.componentInstance.mazeView;
+    fixture.componentRef.setInput('state', { ...state, turn: 1, hero: { ...state.hero, x: 2, y: 0 } });
+    fixture.detectChanges();
+    expect(allEnvClasses(fixture.nativeElement)).toEqual(before);
+    expect(fixture.componentInstance.mazeView).toBe(builtView);
   });
 
   it('keeps terrain layers independent from movement controls and emits no movement on terrain clicks', async () => {

@@ -21,6 +21,9 @@
           [class.cell--well]="cell.tile === 'WELL'"
           [class.cell--loophole]="cell.tile === 'LOOPHOLE'"
           [class.cell--occupied]="isHero(x, y) || isEnemy(x, y) || isGem(x, y)"
+          [attr.data-x]="x"
+          [attr.data-y]="y"
+          [attr.data-tile]="cell.tile"
           [attr.aria-label]="cellDescription(cell.tile, x, y)"
           [attr.title]="cellDescription(cell.tile, x, y)">
           <div class="maze-cell__environment" aria-hidden="true" [ngClass]="cell.envClass"
