@@ -24,6 +24,10 @@ export class BoardComponent {
     return this.state.enemies.some(enemy => enemy.position.x === x && enemy.position.y === y);
   }
 
+  isHeroAndEnemy(x: number, y: number): boolean {
+    return this.isHero(x, y) && this.isEnemy(x, y);
+  }
+
   isGem(x: number, y: number): boolean {
     return this.state.gems.some(gem => gem.x === x && gem.y === y);
   }

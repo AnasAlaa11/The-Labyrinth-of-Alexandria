@@ -25,8 +25,11 @@
           [attr.title]="cellDescription(tile, x, y)">
           <span class="terrain-mark" *ngIf="tileSymbol(tile)">{{ tileSymbol(tile) }}</span>
           <span class="gem-marker" *ngIf="isGem(x, y)" aria-hidden="true">◆</span>
-          <span class="enemy-marker" *ngIf="isEnemy(x, y)" aria-hidden="true">E</span>
-          <span class="hero-marker" *ngIf="isHero(x, y)" aria-hidden="true">✦</span>
+          <span class="collision-marker" *ngIf="isHeroAndEnemy(x, y)" aria-hidden="true">
+            <span>✦</span><small>E</small>
+          </span>
+          <span class="enemy-marker" *ngIf="isEnemy(x, y) && !isHero(x, y)" aria-hidden="true">E</span>
+          <span class="hero-marker" *ngIf="isHero(x, y) && !isEnemy(x, y)" aria-hidden="true">✦</span>
         </div>
       </div>
     </div>
