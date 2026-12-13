@@ -98,10 +98,14 @@ public final class GameEngine {
         session.hero().moveTo(to);
         events.add(new HeroMoved(session.id(), turn, from, to));
 
-        applyHeroEffects(session, to, events);
+        boolean contactResolved = applyHeroEffects(session, to, events);
+
         if (!session.isFinished()) {
             moveEnemies(session);
-            collisions.resolveContact(session, events);
+
+            if (!contactResolved) {
+                collisions.resolveContact(session, events);
+            }
         }
         if (!session.isFinished()) {
             spawner.trySpawn(session, events);
@@ -114,20 +118,37 @@ public final class GameEngine {
         return new TurnResult(events, session.status());
     }
 
-    private void applyHeroEffects(GameSession s, Position stepped, List<DomainEvent> events) {
-        effects.effectFor(s.maze().typeAt(stepped)).ifPresent(e -> e.apply(s, events));
+    private boolean applyHeroEffects(
+            GameSession s,
+            Position stepped,
+            List<DomainEvent> events) {
+
+        effects.effectFor(s.maze().typeAt(stepped))
+                .ifPresent(e -> e.apply(s, events));
+
         if (s.isFinished()) {
-            return;
+            return false;
         }
+
         if (collisions.resolveContact(s, events)) {
-            return;
+            return true;
         }
+
         Position now = s.hero().position();
+
         s.gemAt(now).ifPresent(g -> {
             s.removeGemAt(now);
             s.hero().collectGem();
-            events.add(new GemCollected(s.id(), s.turn(), now, s.hero().lives(), s.hero().gemsCollected()));
+
+            events.add(new GemCollected(
+                    s.id(),
+                    s.turn(),
+                    now,
+                    s.hero().lives(),
+                    s.hero().gemsCollected()
+            ));
         });
+        return false;
     }
 
     private void moveEnemies(GameSession s) {
