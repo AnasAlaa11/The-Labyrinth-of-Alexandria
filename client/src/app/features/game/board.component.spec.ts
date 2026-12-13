@@ -417,3 +417,44 @@ describe('BoardComponent archive gems', () => {
     expect(view.where('.gem-marker')).toEqual(['7,39']);
   });
 });
+
+describe('BoardComponent special tiles integrated with the floor', () => {
+  const fsModule = 'node:fs/promises';
+  // `ng test` runs from the client project root; the repo-root fallback keeps the check location-independent.
+  const svg = async (name: string): Promise<string> => {
+    const fs = await import(/* @vite-ignore */ fsModule);
+    return fs.readFile(`src/assets/game/maze/${name}`, 'utf8').catch(() => fs.readFile(`client/src/assets/game/maze/${name}`, 'utf8'));
+  };
+
+  it('keeps the floor variant and semantic classes on exit, well and loophole cells', async () => {
+    const fixture = await createBoard(stateForTiles([['EXIT', 'WELL', 'LOOPHOLE', 'FLOOR']]));
+    const cells = fixture.nativeElement.querySelectorAll('.maze-cell') as NodeListOf<HTMLElement>;
+    const expected = [['cell--exit', 'tile-exit'], ['cell--well', 'tile-well'], ['cell--loophole', 'tile-loophole']];
+    expected.forEach(([cellClass, tileClass], i) => {
+      const env = cells[i].querySelector('.maze-cell__environment') as HTMLElement;
+      expect(cells[i].classList.contains(cellClass)).toBe(true);
+      expect(env.className).toMatch(/floor-v\d/);
+      expect(env.classList.contains(tileClass)).toBe(true);
+      expect(cells[i].querySelector('.maze-cell__markers')?.querySelector('.tile-' + tileClass.slice(5))).toBeNull();
+    });
+    expect((cells[3].querySelector('.maze-cell__environment') as HTMLElement).className).not.toMatch(/tile-(exit|well|loophole)/);
+  });
+
+  it('ships transparent, distinct motif SVGs with no full-cell opaque background', async () => {
+    const files = await Promise.all(['exit.svg', 'well.svg', 'loophole.svg'].map(svg));
+    for (const text of files) {
+      expect(text).not.toMatch(/<rect[^>]*width="64"[^>]*height="64"/);
+      expect(text).toContain('viewBox="0 0 64 64"');
+    }
+    expect(new Set(files).size).toBe(3);
+  });
+
+  it('keeps legend labels and order and gives the three special indicators their motifs', async () => {
+    const fixture = await createBoard(stateForTiles([['EXIT', 'FLOOR']]));
+    const items = Array.from(fixture.nativeElement.querySelectorAll('.board-legend span')) as HTMLElement[];
+    expect(items.map(i => i.textContent?.trim())).toEqual(['Wall', 'Floor', 'Entrance', 'Exit', 'Well', 'Loophole', 'You', 'Enemy', 'Gem']);
+    expect(items[3].querySelector('.swatch-exit')).not.toBeNull();
+    expect(items[4].querySelector('.swatch-well')).not.toBeNull();
+    expect(items[5].querySelector('.swatch-loop')).not.toBeNull();
+  });
+});

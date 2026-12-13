@@ -42,9 +42,9 @@ $maze: '/assets/game/maze';
 .dg-nw { --dg-nw: radial-gradient(circle at 0 0, rgba(2,7,10,.6), rgba(2,7,10,0) 55%); } .dg-ne { --dg-ne: radial-gradient(circle at 100% 0, rgba(2,7,10,.45), rgba(2,7,10,0) 50%); }
 .dg-se { --dg-se: radial-gradient(circle at 100% 100%, rgba(2,7,10,.4), rgba(2,7,10,0) 45%); } .dg-sw { --dg-sw: radial-gradient(circle at 0 100%, rgba(2,7,10,.45), rgba(2,7,10,0) 50%); }
 
-/* special tiles replace the stone base; shadows and light still apply on top */
-.tile-entrance { --tx: url('#{$maze}/entrance.svg'); } .tile-exit { --tx: url('#{$maze}/exit.svg'); }
-.tile-well { --tx: url('#{$maze}/well.svg'); } .tile-loophole { --tx: url('#{$maze}/loophole.svg'); }
+.tile-entrance{--tx:url('#{$maze}/entrance.svg')}
+.tile-exit::before,.tile-well::before,.tile-loophole::before{content:'';position:absolute;inset:0;background:var(--sp) 0 0/100%}
+.tile-exit,.swatch-exit{--sp:url('#{$maze}/exit.svg')}.tile-well,.swatch-well{--sp:url('#{$maze}/well.svg')}.tile-loophole,.swatch-loop{--sp:url('#{$maze}/loophole.svg')}
 
 /* ---- floor decoration (plain floor only, deterministic, small) ---- */
 .cell--floor .maze-cell__environment[class*='deco-']::before { content: ''; position: absolute; inset: 14%; background: center / contain no-repeat; transform: rotate(var(--rot, 0deg)); opacity: .82; }
@@ -87,7 +87,8 @@ $maze: '/assets/game/maze';
 .board-legend { display: flex; flex-wrap: wrap; gap: 10px 15px; margin: 14px 0 17px; color: #8c9b94; font-size: 9px; }
 .board-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend-swatch, .legend-entity { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
-.swatch-wall { background: #394851; } .swatch-floor { background: #20343b; } .swatch-entrance { background: #6394a0; } .swatch-exit { background: #6c9e79; } .swatch-well { background: #8668a4; } .swatch-loop { background: #398e87; }
+.swatch-wall { background: #394851; } .swatch-floor { background: #20343b; } .swatch-entrance { background: #6394a0; }
+.swatch-exit,.swatch-well,.swatch-loop{width:14px;height:14px;background:var(--sp) 0 0/100%,#7f867b}
 .entity-hero { border-radius: 50%; background: #dfb66e; } .entity-enemy { background: #a95d55; } .entity-gem { transform: rotate(45deg) scale(.75); background: #8bdbd0; }
 .board-controls { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 17px; border-top: 1px solid rgba(156,171,156,.13); }
 .controls-copy { display: grid; gap: 6px; }
