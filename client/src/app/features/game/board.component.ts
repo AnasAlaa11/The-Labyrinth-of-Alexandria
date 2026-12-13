@@ -3,11 +3,19 @@ import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from
 import { Direction } from '../../core/models/direction.model';
 import { GameState, MazeCellType } from '../../core/models/game-state.model';
 import { buildMazeView, MazeView } from './maze-rendering/maze-view';
+import { EnemySpriteComponent } from './character-visuals/enemy-sprite.component';
+import { HeroSpriteComponent } from './character-visuals/hero-sprite.component';
+
+/**
+ * Visual mirror of the server default labyrinth.strategy.medium.sensing-radius.
+ * The API does not expose the runtime value, so an override there is not reflected here.
+ */
+const MEDIUM_SENSING_RADIUS = 5;
 
 @Component({
   selector: 'app-board',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, EnemySpriteComponent, HeroSpriteComponent],
   templateUrl: './board.component.html',
   styleUrl: './board.component.scss'
 })
@@ -37,6 +45,18 @@ export class BoardComponent implements OnChanges {
 
   isEnemy(x: number, y: number): boolean {
     return this.state.enemies.some(enemy => enemy.position.x === x && enemy.position.y === y);
+  }
+
+  enemiesAt(x: number, y: number): GameState['enemies'] {
+    return this.state.enemies.filter(enemy => enemy.position.x === x && enemy.position.y === y);
+  }
+
+  /** Hard always hunts, Medium within an inclusive Manhattan radius; anything else is shown wandering. */
+  isHunting(enemy: GameState['enemies'][number]): boolean {
+    if (this.state.levelId === 'hard') return true;
+    if (this.state.levelId !== 'medium') return false;
+    const { x, y } = this.state.hero;
+    return Math.abs(enemy.position.x - x) + Math.abs(enemy.position.y - y) <= MEDIUM_SENSING_RADIUS;
   }
 
   isGem(x: number, y: number): boolean {

@@ -24,6 +24,9 @@ $maze: '/assets/game/maze';
   --dm-g: linear-gradient(rgba(3,10,14,calc(var(--dm) * .34)), rgba(3,10,14,calc(var(--dm) * .34)));
 }
 .maze-cell__markers { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; }
+/* Shared cell: both occupants stay visible. */
+.maze-cell__markers:has(.hero-marker):has(.enemy-marker) .hero-marker { width: 68%; height: 68%; right: 0; bottom: 0; }
+.maze-cell__markers:has(.hero-marker):has(.enemy-marker) .enemy-marker { width: 68%; height: 68%; left: 0; top: 0; }
 
 /* ---- floors (shadows > light > weathering > water > stone) ---- */
 .cell--floor .maze-cell__environment, .cell--entrance .maze-cell__environment, .cell--exit .maze-cell__environment, .cell--well .maze-cell__environment, .cell--loophole .maze-cell__environment {
@@ -78,10 +81,8 @@ $maze: '/assets/game/maze';
 .maze-light--well { background: radial-gradient(circle, rgba(60,170,180,.18), transparent 66%); }
 @keyframes torch-flicker { 0%, 100% { opacity: .85; } 40% { opacity: 1; } 70% { opacity: .72; } }
 @media (prefers-reduced-motion: reduce) { .maze-light--torch { animation: none; } }
-.gem-marker, .enemy-marker, .hero-marker { position: absolute; display: grid; place-items: center; width: 74%; height: 74%; border-radius: 50%; font: 700 clamp(7px, 1vw, 12px) 'Space Grotesk', sans-serif; }
+.gem-marker { position: absolute; display: grid; place-items: center; width: 74%; height: 74%; border-radius: 50%; font: 700 clamp(7px, 1vw, 12px) 'Space Grotesk', sans-serif; }
 .gem-marker { color: #8bdbd0; font-size: clamp(8px, 1.3vw, 15px); filter: drop-shadow(0 0 5px rgba(139,219,208,.8)); }
-.enemy-marker { border: 1px solid rgba(242,138,119,.68); background: #8a4d49; color: #ffe5d9; box-shadow: 0 0 12px rgba(223,117,98,.28); }
-.hero-marker { z-index: 2; border: 1px solid #f6df9d; background: radial-gradient(circle at 35% 30%, #f4d99a, #ba8849); color: #18242a; box-shadow: 0 0 0 3px rgba(213,174,104,.19), 0 0 15px rgba(224,188,120,.7); font-size: clamp(10px, 1.5vw, 17px); }
 .board-legend { display: flex; flex-wrap: wrap; gap: 10px 15px; margin: 14px 0 17px; color: #8c9b94; font-size: 9px; }
 .board-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend-swatch, .legend-entity { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
