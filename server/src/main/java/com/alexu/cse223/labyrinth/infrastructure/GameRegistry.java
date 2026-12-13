@@ -4,10 +4,12 @@ import com.alexu.cse223.labyrinth.domain.creation.MazeCatalogue;
 import com.alexu.cse223.labyrinth.domain.creation.MazeValidator;
 import com.alexu.cse223.labyrinth.domain.model.GameSession;
 import com.alexu.cse223.labyrinth.domain.port.GameRepository;
+import com.alexu.cse223.labyrinth.domain.port.MazeSource;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.IntStream;
 
 /**
  * Process-wide game data store. Its explicit singleton construction is independent of Spring's bean scope.
@@ -19,6 +21,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class GameRegistry implements GameRepository {
 
+    private static final int SHIPPED_MAZE_COUNT = 10;
+
     private static volatile GameRegistry instance;
 
     private final MazeCatalogue mazeCatalogue;
@@ -26,16 +30,15 @@ public final class GameRegistry implements GameRepository {
 
     private GameRegistry() {
         mazeCatalogue = new MazeCatalogue(
-                List.of(
-                        new JsonMazeAdapter("mazes/maze-01.json"),
-                        new LegacyTextMazeAdapter("mazes/maze-02.txt"),
-                        new PatternMazeSource("maze-dfs", "The Forgotten Passage",
-                                PatternMazeSource.Pattern.DEPTH_FIRST, 22301L),
-                        new PatternMazeSource("maze-prim", "The Shifting Galleries",
-                                PatternMazeSource.Pattern.RANDOMIZED_PRIM, 22302L),
-                        new PatternMazeSource("maze-rooms", "The Chamber Complex",
-                                PatternMazeSource.Pattern.ROOMS, 22303L)),
+                shippedMazeSources(),
                 new MazeValidator());
+    }
+
+    /** The ten shipped JSON mazes, maze-01 through maze-10, in numeric order. */
+    private static List<MazeSource> shippedMazeSources() {
+        return IntStream.rangeClosed(1, SHIPPED_MAZE_COUNT)
+                .mapToObj(n -> (MazeSource) new JsonMazeAdapter(String.format("mazes/maze-%02d.json", n)))
+                .toList();
     }
 
     /** Returns the safely initialized process-wide registry instance. */
